@@ -81,6 +81,8 @@ def chat():
         if memory_on:
             save_user_name(name)
             reply = f"Got it. Your name is {name}."
+            save_message("user", user_msg)
+            save_message("assistant", reply)
         else:
             reply = (
                 f"Nice to meet you, {name}. "
