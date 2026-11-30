@@ -1,7 +1,7 @@
 
 from flask import Flask, Response, jsonify, render_template, request
 
-from core import config
+from core import config, memory
 from core.chat import stream_reply
 from core.intent import classify, extract_name, shortcut_reply
 from core.facts import parse, reply
@@ -98,7 +98,6 @@ def chat():
     if command:
         if not memory_on:
             return Response("Memory is off, so I can't manage saved memories.", mimetype="text/plain")
-        from core import memory
         response = reply(command, memory)
         save_message("user", user_msg, session_id)
         save_message("assistant", response, session_id)
