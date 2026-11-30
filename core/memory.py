@@ -230,3 +230,38 @@ def clear_memory():
             "INSERT INTO sessions (id, title) VALUES (?, 'Default')",
             (db.DEFAULT_SESSION,),
         )
+
+
+def search_messages(query: str):
+    """Find matching messages without exposing raw FTS query errors to callers."""
+    if not query.strip():
+        return []
+    with closing(db.connect(db_path(), MEMORY_FILE)) as conn:
+        try:
+            rows = conn.execute(
+                """
+                SELECT
+                    messages.session_id,
+                    sessions.title,
+                    messages.created_at,
+                    snippet(message_search, 0, '<mark>', '</mark>', '…', 12)
+                FROM message_search
+                JOIN messages ON messages.id = message_search.rowid
+                JOIN sessions ON sessions.id = messages.session_id
+                WHERE message_search MATCH ?
+                ORDER BY rank
+                LIMIT 20
+                """,
+                (query,),
+            ).fetchall()
+        except __import__("sqlite3").OperationalError:
+            return []
+    return [
+        {
+            "session_id": session_id,
+            "title": title,
+            "created_at": created_at,
+            "snippet": snippet,
+        }
+        for session_id, title, created_at, snippet in rows
+    ]
