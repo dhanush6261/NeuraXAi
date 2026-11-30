@@ -6,6 +6,10 @@ const memoryKey = "neuraxai.memory";
 const sessionKey = "neuraxai.session";
 const sessionList = document.getElementById("session-list");
 const newChatButton = document.getElementById("new-chat-btn");
+const memoryPanelButton = document.getElementById("memory-panel-btn");
+const memoryPanel = document.getElementById("memory-panel");
+const memoryList = document.getElementById("memory-list");
+const clearMemoryButton = document.getElementById("clear-memory-btn");
 
 try {
   memoryToggle.checked = localStorage.getItem(memoryKey) !== "false";
@@ -340,6 +344,61 @@ async function sendMessage() {
     }
   }
 }
+
+
+
+async function refreshMemoryPanel() {
+  const { facts } = await requestJSON("/facts");
+  memoryList.replaceChildren();
+  if (!facts.length) {
+    memoryList.textContent = "No saved memories.";
+    return;
+  }
+  facts.forEach((fact) => {
+    const row = document.createElement("div");
+    row.className = "memory-row";
+    const label = document.createElement("span");
+    label.textContent = `${fact.category}: ${fact.value}`;
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.addEventListener("click", async () => {
+      const value = window.prompt(`Edit ${fact.category}`, fact.value);
+      if (value === null) return;
+      await requestJSON("/facts", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: fact.category, previous_value: fact.value, value })
+      });
+      await refreshMemoryPanel();
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Delete";
+    remove.addEventListener("click", async () => {
+      await requestJSON("/facts", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(fact)
+      });
+      await refreshMemoryPanel();
+    });
+    row.append(label, edit, remove);
+    memoryList.append(row);
+  });
+}
+
+memoryPanelButton.addEventListener("click", async () => {
+  memoryPanel.hidden = !memoryPanel.hidden;
+  if (!memoryPanel.hidden) await refreshMemoryPanel();
+});
+
+clearMemoryButton.addEventListener("click", async () => {
+  if (!window.confirm("Delete every saved fact and chat? This cannot be undone.")) return;
+  await requestJSON("/memory", { method: "DELETE" });
+  await refreshMemoryPanel();
+  await initializeSessions();
+});
 
 /* ---------- Events ---------- */
 setButtonState("send");
