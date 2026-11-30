@@ -217,7 +217,15 @@ async function sendMessage() {
 
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        const trailingText = decoder.decode();
+        if (trailingText) {
+          fullText += trailingText;
+          renderReply(aiDiv, fullText);
+          scrollBottom();
+        }
+        break;
+      }
 
       fullText += decoder.decode(value, { stream: true });
       renderReply(aiDiv, fullText);
