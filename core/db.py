@@ -122,20 +122,29 @@ def _migrate(conn):
             SELECT id, content, session_id FROM messages
             """
         )
-        conn.executescript(
+        conn.execute(
             """
             CREATE TRIGGER messages_search_insert AFTER INSERT ON messages BEGIN
                 INSERT INTO message_search(rowid, content, session_id)
                 VALUES (new.id, new.content, new.session_id);
-            END;
-            CREATE TRIGGER messages_search_update AFTER UPDATE OF content, session_id ON messages BEGIN
+            END
+            """
+        )
+        conn.execute(
+            """
+            CREATE TRIGGER messages_search_update
+            AFTER UPDATE OF content, session_id ON messages BEGIN
                 DELETE FROM message_search WHERE rowid = old.id;
                 INSERT INTO message_search(rowid, content, session_id)
                 VALUES (new.id, new.content, new.session_id);
-            END;
+            END
+            """
+        )
+        conn.execute(
+            """
             CREATE TRIGGER messages_search_delete AFTER DELETE ON messages BEGIN
                 DELETE FROM message_search WHERE rowid = old.id;
-            END;
+            END
             """
         )
         conn.execute("PRAGMA user_version = 2")
