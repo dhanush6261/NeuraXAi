@@ -59,6 +59,13 @@ class TestChatShortcuts(unittest.TestCase):
         self.assertEqual(self.chat("thanks", memory_on=False), "You're welcome!")
         self.assertFalse(Path(memory.db_path()).exists())
 
+    def test_name_capture_saves_turn_when_memory_is_on(self):
+        self.assertEqual(self.chat("My name is Alex"), "Got it. Your name is Alex.")
+        self.assertEqual(
+            memory.get_history(),
+            "User: My name is Alex\nAssistant: Got it. Your name is Alex.",
+        )
+
     def test_telugu_identity_reply(self):
         self.assertEqual(
             self.chat("నువ్వు ఎవరు"),

@@ -2,7 +2,7 @@
 
 **Developer:** M. Dhanush  
 **Domain:** Artificial Intelligence / Generative AI / Software Engineering  
-**Existing baseline:** v0.3.0 | **Prepared update:** v0.4.0 (testing pending)  
+**Existing baseline:** v0.3.0 | **Current update:** v0.4.0 (implemented; CI verified)  
 **Target release:** v1.0.0
 
 ## Table of contents
@@ -26,7 +26,7 @@
 
 NeuraXAi is a personal, local-first AI assistant built with Python, Flask, HTML, CSS, JavaScript and Ollama. It integrates Microsoft's pre-trained Phi-3 Mini language model to generate conversational responses on the user's computer. Once the dependencies and model are installed, basic conversations do not require a cloud AI API or internet access.
 
-The application combines a web chat interface, HTTP response streaming, language detection, system prompts and local JSON memory. The long-term goal is to evolve this conversational assistant into a permission-controlled AI agent capable of using tools, processing documents and executing productivity workflows.
+The application combines a web chat interface, HTTP response streaming, language detection, system prompts and local SQLite memory. The long-term goal is to evolve this conversational assistant into a permission-controlled AI agent capable of using tools, processing documents and executing productivity workflows.
 
 NeuraXAi is an application built around an existing model, not a newly trained foundation model. Development includes AI-assisted coding, integration, debugging and testing.
 
@@ -48,7 +48,7 @@ NeuraXAi is an application built around an existing model, not a newly trained f
 | Local runtime | Ollama | Run pre-trained models locally |
 | Default model | `phi3:mini` | Natural language generation |
 | HTTP client | Requests | Communicate with Ollama |
-| Storage | JSON | Personal facts and chat history |
+| Storage | SQLite (`sqlite3`, standard library) | Personal facts and chat history; imports legacy JSON once |
 | Testing | Python unittest | Backend regression tests in v0.4.0 |
 | IDE | Visual Studio Code | Development and debugging |
 
@@ -96,23 +96,23 @@ The v0.1.0 and v0.2.0 entries are reconstructed development milestones based on 
 - Auto-growing input, automatic scrolling, stop button, basic code formatting and copy.
 - Partial memory control: backend accepts a memory flag, but the original UI has no toggle and the name lookup bypasses the flag.
 
-### v0.4.0 — Intelligence and stability (prepared; testing pending)
+### v0.4.0 — Intelligence and stability (implemented; CI verified)
 
 | Area | Change from v0.3.0 |
 |---|---|
 | Memory privacy | Name and history retrieval and saving respect the per-request memory flag; UI checkbox added |
 | Name extraction | Explicit name phrases support multi-word names; generic `I am` no longer triggers storage |
-| Storage | Project-relative absolute path, structure validation, process-local lock and atomic file replacement |
+| Storage | SQLite database with one-time JSON migration and retryable legacy backup |
 | Language | Separate `language.py`; Telugu Unicode and keyword-based Roman Telugu detection |
 | Intent | Separate `intent.py`; greetings, thanks, farewell, identity and time-of-day greetings |
 | Prompts | More flexible detail and formatting instructions; uncertainty guidance |
 | Ollama | Configurable model, HTTP status checks, connect/read timeouts and stream error detection |
 | Backend | JSON input validation, request size limit, local binding and debug disabled |
 | Frontend | Safer DOM text rendering, fenced code copy, improved stop state and error display |
-| Tests | Five unittest cases covering homepage, memory-off lookup, name extraction, invalid input and mocked streaming |
+| Tests | `unittest` regression suite covering routes, storage migration and Ollama streaming |
 | Dependencies | Flask and Requests version ranges; README and gitignore included |
 
-The update has not been confirmed on the target laptop. A backend test attempt in the documentation environment was blocked by missing Flask. Live Ollama behavior and browser interaction remain unverified.
+GitHub Actions verifies the automated suite on Ubuntu and Windows with Python 3.10 and 3.12. Live Ollama behavior and browser interaction still require manual validation on the target laptop.
 
 ### Feature comparison
 
@@ -202,7 +202,9 @@ Local_AI_Agent/
 │   └── templates/
 │       └── index.html
 └── tests/
-    └── test_app.py           # v0.4.0
+    ├── test_chat_routes.py   # chat route regression tests
+    ├── test_db.py            # SQLite migration and storage tests
+    └── test_llm.py           # Ollama streaming tests
 ```
 
 | File | Responsibility |
@@ -334,7 +336,7 @@ $env:NEURAXAI_MODEL = "qwen3.5:4b"; python app.py
 python -m unittest discover -s tests -v
 ```
 
-The five supplied tests use Flask's test client and mock selected memory/model operations. They do not establish real Ollama connectivity, browser behavior or full memory persistence correctness.
+The automated suite covers Flask routes, configuration, SQLite migration, memory, intents, prompts and Ollama streaming. It mocks Ollama and does not establish real model connectivity; browser behavior still needs manual validation.
 
 ### Manual acceptance checklist
 
@@ -352,7 +354,7 @@ The five supplied tests use Flask's test client and mock selected memory/model o
 
 ## Memory and API
 
-Memory uses a local JSON file with a `facts` object and `history` array. Example only:
+Memory uses a local SQLite database (`data/neuraxai.db`) with facts and chat-history tables. On first use, a legacy `data/memory.json` is imported once and retained as `data/memory.json.bak`. Example legacy JSON:
 
 ```json
 {
@@ -390,7 +392,7 @@ curl -N http://127.0.0.1:5000/chat -H 'Content-Type: application/json' -d '{"mes
 - Roman Telugu detection is keyword-based, not a trained language classifier. Name extraction is heuristic and may misinterpret ambiguous phrases.
 - Browser Stop aborts the fetch; immediate cancellation of model computation is not guaranteed.
 - General Markdown rendering outside fenced code blocks is not implemented in the update.
-- JSON history grows over time; only recent entries are included in prompts. No chat sessions, semantic retrieval or multi-user isolation exist yet.
+- SQLite chat history grows over time; only recent entries are included in prompts. No chat sessions, semantic retrieval or multi-user isolation exist yet.
 - File locking is process-local; the storage design is intended for a single local application process.
 - No live web search, document upload, PDF/Excel tools, voice, tool execution or autonomous planning is implemented yet.
 - No authentication or production deployment configuration is supplied. Keep the service on localhost.
@@ -404,8 +406,8 @@ The following stages and version numbers are proposed planning milestones, not c
 | 1 | v0.1.0 | Foundation | Reconstructed milestone |
 | 2 | v0.1–0.2 | Local LLM integration | Implemented in baseline |
 | 3 | v0.3.0 | Web UI and basic memory | Baseline implemented |
-| 4 | v0.4.0 | Intelligence and stability | Update prepared; validation pending |
-| 5 | v0.5.0 | Advanced memory, SQLite and chat sessions | Planned |
+| 4 | v0.4.0 | Intelligence and stability | Implemented; automated CI verified |
+| 5 | v0.5.0 | Advanced memory and chat sessions | Planned |
 | 6 | v0.6.0 | Tool registry, calculator, date/time, PDF/Excel | Planned |
 | 7 | v0.7.0 | Document intelligence and RAG | Planned |
 | 8 | v0.8.0 | Live web search and optional cloud models | Planned |
@@ -423,7 +425,7 @@ The following stages and version numbers are proposed planning milestones, not c
 | 3 | Intent detection | Initial shortcuts prepared |
 | 4 | Dynamic response instructions | Initial update prepared |
 | 5 | Editable personal facts and profiles | Planned |
-| 6 | SQLite and chat sessions | Planned |
+| 6 | Chat sessions and advanced memory | Planned |
 | 7 | Semantic memory and summarization | Planned |
 | 8 | Tool calling and permission registry | Planned |
 | 9 | PDF, CSV and Excel processing | Planned |
