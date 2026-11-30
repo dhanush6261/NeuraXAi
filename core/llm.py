@@ -57,7 +57,10 @@ def ask_llm_stream(prompt):
                     if "error" in data:
                         raise OllamaError(str(data["error"]))
                     if "response" in data:
-                        yield data["response"]
+                        response_text = data["response"]
+                        if not isinstance(response_text, str):
+                            raise OllamaError("Ollama sent an invalid streaming response.")
+                        yield response_text
         except (UnicodeDecodeError, json.JSONDecodeError) as err:
             raise OllamaError("Ollama sent an invalid streaming response.") from err
         except requests.Timeout as err:
