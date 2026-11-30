@@ -2,7 +2,7 @@
 
 **Developer:** M. Dhanush  
 **Domain:** Artificial Intelligence / Generative AI / Software Engineering  
-**Existing baseline:** v0.3.0 | **Prepared update:** v0.4.0 (testing pending)  
+**Existing baseline:** v0.3.0 | **Current development update:** v0.4.0 (automated CI verified; target-device acceptance pending)  
 **Target release:** v1.0.0
 
 ## Table of contents
@@ -69,7 +69,7 @@ NeuraXAi is an application built around an existing model, not a newly trained f
 
 ## Version history
 
-The v0.1.0 and v0.2.0 entries are reconstructed development milestones based on the earlier project progression, not verified historical Git tags or release snapshots. The exact feature introduction dates are unavailable. v0.3.0 is the supplied baseline source; v0.4.0 is the prepared update reviewed for this documentation.
+The v0.1.0 and v0.2.0 entries are reconstructed development milestones based on the earlier project progression, not verified historical Git tags or release snapshots. The exact feature introduction dates are unavailable. v0.3.0 is the supplied baseline source; v0.4.0 is the current development update: automated CI is verified, while the target-device acceptance checklist remains pending.
 
 ### v0.1.0 — Foundation and local AI (reconstructed)
 
@@ -96,7 +96,7 @@ The v0.1.0 and v0.2.0 entries are reconstructed development milestones based on 
 - Auto-growing input, automatic scrolling, stop button, basic code formatting and copy.
 - Partial memory control: backend accepts a memory flag, but the original UI has no toggle and the name lookup bypasses the flag.
 
-### v0.4.0 — Intelligence and stability (prepared; testing pending)
+### v0.4.0 — Intelligence and stability (implemented; target-device acceptance pending)
 
 | Area | Change from v0.3.0 |
 |---|---|
@@ -181,18 +181,20 @@ For example, when the user asks `Explain Python in bullet points`, JavaScript se
 ## Project structure
 
 ```text
-Local_AI_Agent/
+NeuraXAi/
 ├── app.py
 ├── requirements.txt
 ├── README.md
-├── .gitignore                # v0.4.0
+├── .gitignore
 ├── core/
 │   ├── __init__.py
-│   ├── llm.py
-│   ├── memory.py
-│   ├── prompt.py
-│   ├── language.py           # v0.4.0
-│   └── intent.py             # v0.4.0
+│   ├── chat.py               # streaming reply persistence
+│   ├── config.py             # environment-backed runtime settings
+│   ├── intent.py             # name extraction and deterministic replies
+│   ├── language.py           # English, Telugu and Roman-Telugu detection
+│   ├── llm.py                # resilient Ollama streaming client
+│   ├── memory.py             # local JSON facts and conversation history
+│   └── prompt.py             # safe prompt construction
 ├── data/
 │   └── memory.json           # local runtime data; not distributed
 ├── web/
@@ -202,7 +204,8 @@ Local_AI_Agent/
 │   └── templates/
 │       └── index.html
 └── tests/
-    └── test_app.py           # v0.4.0
+    ├── test_*.py             # backend regression suite
+    └── fixtures/
 ```
 
 | File | Responsibility |
@@ -216,7 +219,7 @@ Local_AI_Agent/
 | `web/templates/index.html` | Chat page and controls |
 | `web/static/app.js` | HTTP requests, rendering, scrolling, stop and copy |
 | `web/static/style.css` | Visual layout |
-| `tests/test_app.py` | Backend tests |
+| `tests/` | Backend regression tests for routes, config, memory, prompts, language, intents and Ollama streaming |
 
 Python generates `__pycache__` automatically; do not edit or commit it.
 
@@ -334,7 +337,7 @@ $env:NEURAXAI_MODEL = "qwen3.5:4b"; python app.py
 python -m unittest discover -s tests -v
 ```
 
-The five supplied tests use Flask's test client and mock selected memory/model operations. They do not establish real Ollama connectivity, browser behavior or full memory persistence correctness.
+The unittest suite runs in GitHub Actions on Ubuntu and Windows with Python 3.10 and 3.12. It uses Flask's test client and mocks Ollama, so it does not replace target-device browser acceptance or real-model checks.
 
 ### Manual acceptance checklist
 
@@ -404,7 +407,7 @@ The following stages and version numbers are proposed planning milestones, not c
 | 1 | v0.1.0 | Foundation | Reconstructed milestone |
 | 2 | v0.1–0.2 | Local LLM integration | Implemented in baseline |
 | 3 | v0.3.0 | Web UI and basic memory | Baseline implemented |
-| 4 | v0.4.0 | Intelligence and stability | Update prepared; validation pending |
+| 4 | v0.4.0 | Intelligence and stability | Automated CI verified; target-device acceptance pending |
 | 5 | v0.5.0 | Advanced memory, SQLite and chat sessions | Planned |
 | 6 | v0.6.0 | Tool registry, calculator, date/time, PDF/Excel | Planned |
 | 7 | v0.7.0 | Document intelligence and RAG | Planned |
