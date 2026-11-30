@@ -164,3 +164,66 @@ def remove_fact(category: str, value: str) -> bool:
             (db.encode_value(kept), category),
         )
     return True
+
+
+def list_memory_facts():
+    """Return all saved facts in a UI-friendly category/value form."""
+    with closing(db.connect(db_path(), MEMORY_FILE)) as conn:
+        rows = conn.execute("SELECT key, value FROM facts ORDER BY key").fetchall()
+
+    facts = []
+    for category, raw in rows:
+        value = db.decode_value(raw)
+        values = value if isinstance(value, list) else [value]
+        facts.extend(
+            {"category": category, "value": item}
+            for item in values
+            if isinstance(item, str) and item
+        )
+    return facts
+
+
+def update_memory_fact(category: str, previous_value: str | None, value: str) -> bool:
+    """Replace one memory entry while preserving every other category value."""
+    value = " ".join(value.split())
+    if not value:
+        return False
+    if category == "user_name":
+        if previous_value not in (None, get_user_name()):
+            return False
+        save_user_name(value)
+        return True
+
+    with _WRITE_LOCK, closing(db.connect(db_path(), MEMORY_FILE)) as conn:
+        row = conn.execute("SELECT value FROM facts WHERE key = ?", (category,)).fetchone()
+        values = db.decode_value(row[0]) if row else []
+        if not isinstance(values, list) or previous_value not in values:
+            return False
+        if any(item.casefold() == value.casefold() and item != previous_value for item in values):
+            return False
+        values[values.index(previous_value)] = value
+        conn.execute(
+            "UPDATE facts SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?",
+            (db.encode_value(values), category),
+        )
+    return True
+
+
+def delete_memory_fact(category: str, value: str) -> bool:
+    if category == "user_name":
+        with _WRITE_LOCK, closing(db.connect(db_path(), MEMORY_FILE)) as conn:
+            cursor = conn.execute("DELETE FROM facts WHERE key = ?", (category,))
+        return cursor.rowcount == 1
+    return remove_fact(category, value)
+
+
+def clear_memory():
+    """Wipe user memory and recreate the single default session."""
+    with _WRITE_LOCK, closing(db.connect(db_path(), MEMORY_FILE)) as conn, conn:
+        conn.execute("DELETE FROM facts")
+        conn.execute("DELETE FROM messages")
+        conn.execute("DELETE FROM sessions")
+        conn.execute(
+            "INSERT INTO sessions (id, title) VALUES (?, 'Default')",
+            (db.DEFAULT_SESSION,),
+        )
