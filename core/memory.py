@@ -159,10 +159,13 @@ def remove_fact(category: str, value: str) -> bool:
         kept = [item for item in values if item.casefold() != value.casefold()]
         if len(kept) == len(values):
             return False
-        conn.execute(
-            "UPDATE facts SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?",
-            (db.encode_value(kept), category),
-        )
+        if kept:
+            conn.execute(
+                "UPDATE facts SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?",
+                (db.encode_value(kept), category),
+            )
+        else:
+            conn.execute("DELETE FROM facts WHERE key = ?", (category,))
     return True
 
 
