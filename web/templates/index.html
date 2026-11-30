@@ -20,7 +20,13 @@
   <main class="app-layout">
     <aside class="session-sidebar" aria-label="Chat sessions">
       <button id="new-chat-btn" type="button">+ New chat</button>
+      <button id="memory-panel-btn" type="button">Memory</button>
       <div id="session-list" class="session-list"></div>
+      <section id="memory-panel" class="memory-panel" hidden aria-label="Saved memory">
+        <h2>Saved memory</h2>
+        <div id="memory-list"></div>
+        <button id="clear-memory-btn" type="button">Delete all memory</button>
+      </section>
     </aside>
     <section class="chat-container">
       <div id="chat-box" class="chat-box">
