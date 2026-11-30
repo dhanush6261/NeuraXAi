@@ -15,7 +15,11 @@ from core.memory import (
     get_session_messages,
     get_user_name,
     list_sessions,
+    list_memory_facts,
     save_message,
+    update_memory_fact,
+    delete_memory_fact,
+    clear_memory,
     save_user_name,
     session_exists,
 )
@@ -63,6 +67,38 @@ def session_messages(session_id):
     if not session_exists(session_id):
         return jsonify(error="session not found"), 404
     return jsonify(messages=get_session_messages(session_id))
+
+
+@app.route("/facts", methods=["GET", "PUT", "DELETE"])
+def facts():
+    if request.method == "GET":
+        return jsonify(facts=list_memory_facts())
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Request body must be a JSON object"), 400
+    category = data.get("category")
+    value = data.get("value")
+    if not isinstance(category, str) or not isinstance(value, str):
+        return jsonify(error="category and value must be strings"), 400
+
+    if request.method == "PUT":
+        previous_value = data.get("previous_value")
+        if previous_value is not None and not isinstance(previous_value, str):
+            return jsonify(error="previous_value must be a string"), 400
+        if not update_memory_fact(category, previous_value, value):
+            return jsonify(error="memory entry could not be updated"), 404
+        return jsonify(facts=list_memory_facts())
+
+    if not delete_memory_fact(category, value):
+        return jsonify(error="memory entry not found"), 404
+    return jsonify(facts=list_memory_facts())
+
+
+@app.route("/memory", methods=["DELETE"])
+def remove_memory():
+    clear_memory()
+    return "", 204
 
 
 @app.route("/chat", methods=["POST"])
