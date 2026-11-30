@@ -10,6 +10,8 @@ const memoryPanelButton = document.getElementById("memory-panel-btn");
 const memoryPanel = document.getElementById("memory-panel");
 const memoryList = document.getElementById("memory-list");
 const clearMemoryButton = document.getElementById("clear-memory-btn");
+const searchInput = document.getElementById("session-search-input");
+const searchResults = document.getElementById("search-results");
 
 try {
   memoryToggle.checked = localStorage.getItem(memoryKey) !== "false";
@@ -122,6 +124,57 @@ async function initializeSessions() {
     chatBox.textContent = "Could not load chat sessions. Refresh and try again.";
   }
 }
+
+
+
+function appendHighlightedSnippet(parent, snippet) {
+  const parts = snippet.split(/(<\\/?mark>)/);
+  let highlighted = false;
+  parts.forEach((part) => {
+    if (part === "<mark>") highlighted = true;
+    else if (part === "</mark>") highlighted = false;
+    else if (part) {
+      const node = highlighted ? document.createElement("mark") : document.createTextNode(part);
+      if (highlighted) node.textContent = part;
+      parent.append(node);
+    }
+  });
+}
+
+async function searchSessions() {
+  const query = searchInput.value.trim();
+  searchResults.replaceChildren();
+  searchResults.hidden = !query;
+  if (!query) return;
+
+  try {
+    const { results } = await requestJSON(`/search?q=${encodeURIComponent(query)}`);
+    if (!results.length) {
+      searchResults.textContent = "No matching messages.";
+      return;
+    }
+    results.forEach((result) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "search-result";
+      const title = document.createElement("strong");
+      title.textContent = result.title;
+      const snippet = document.createElement("span");
+      appendHighlightedSnippet(snippet, result.snippet);
+      button.append(title, snippet);
+      button.addEventListener("click", async () => {
+        searchInput.value = "";
+        searchResults.hidden = true;
+        await activateSession(result.session_id);
+      });
+      searchResults.append(button);
+    });
+  } catch {
+    searchResults.textContent = "Search is unavailable.";
+  }
+}
+
+searchInput.addEventListener("input", () => searchSessions());
 
 /* ---------- Detect manual scroll ---------- */
 chatBox.addEventListener("scroll", () => {
