@@ -353,3 +353,61 @@ body {
     transform: translateY(0);
   }
 }
+
+
+#memory-panel-btn,
+#clear-memory-btn,
+.memory-row button {
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+#memory-panel-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  background: #444654;
+  color: #fff;
+}
+
+.memory-panel {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  border-top: 1px solid #444;
+  padding-top: 14px;
+}
+
+.memory-panel h2 {
+  font-size: 15px;
+}
+
+#memory-list {
+  display: grid;
+  gap: 6px;
+}
+
+.memory-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 4px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.memory-row span {
+  overflow-wrap: anywhere;
+}
+
+.memory-row button {
+  padding: 4px 6px;
+  background: #444654;
+  color: #fff;
+}
+
+#clear-memory-btn {
+  padding: 8px;
+  background: #512b30;
+  color: #fff;
+}
