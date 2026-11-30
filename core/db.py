@@ -64,6 +64,7 @@ def _retry_pending_backup(conn):
         os.replace(legacy_json, legacy_json + ".bak")
     except FileNotFoundError:
         _LOG.warning("Imported memory file is missing before backup: %s", legacy_json)
+        conn.execute("DELETE FROM metadata WHERE key = ?", (_BACKUP_PENDING_KEY,))
     except OSError as err:
         _LOG.warning("Could not back up imported memory file %s: %s", legacy_json, err)
     else:
