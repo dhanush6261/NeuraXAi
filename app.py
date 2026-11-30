@@ -22,6 +22,7 @@ from core.memory import (
     clear_memory,
     save_user_name,
     session_exists,
+    search_messages,
 )
 from core.prompt import build_prompt
 
@@ -67,6 +68,14 @@ def session_messages(session_id):
     if not session_exists(session_id):
         return jsonify(error="session not found"), 404
     return jsonify(messages=get_session_messages(session_id))
+
+
+@app.route("/search")
+def search():
+    query = request.args.get("q", "")
+    if not isinstance(query, str):
+        return jsonify(error="q must be a string"), 400
+    return jsonify(results=search_messages(query))
 
 
 @app.route("/facts", methods=["GET", "PUT", "DELETE"])
