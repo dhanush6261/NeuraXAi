@@ -7,7 +7,7 @@ _CATEGORIES = "preferences|skills|hobbies|goals|projects"
 
 def _values(raw: str) -> list[str]:
     """Split the documented multi-value syntax without guessing natural language."""
-    return [value.strip() for value in re.split(r"\\s+(?:and)\\s+|\\s*,\\s*", raw) if value.strip()]
+    return [value.strip() for value in re.split(r"\s+(?:and)\s+|\s*,\s*", raw) if value.strip()]
 
 
 def parse(text: str):
@@ -20,7 +20,7 @@ def parse(text: str):
     if match:
         return ("add", "goals", _values(match.group(1)))
 
-    match = re.fullmatch(r"What (preferences|skills|hobbies|goals|projects) do I have\\?", text, re.IGNORECASE)
+    match = re.fullmatch(r"What (preferences|skills|hobbies|goals|projects) do I have\?", text, re.IGNORECASE)
     if match:
         return ("list", match.group(1).casefold(), None)
 
