@@ -20,6 +20,7 @@ def connect(path, legacy_json=None) -> sqlite3.Connection:
         conn.execute("PRAGMA foreign_keys = ON")
         if _user_version(conn) == 0:
             _initialize(conn, legacy_json)
+        _migrate(conn)
         _retry_pending_backup(conn)
     except BaseException:
         conn.close()
@@ -104,6 +105,45 @@ def _create_schema(conn):
     conn.execute("INSERT INTO sessions (id, title) VALUES (?, 'Default')", (DEFAULT_SESSION,))
     conn.execute("PRAGMA user_version = 1")
 
+
+
+def _migrate(conn):
+    """Apply forward-only schema upgrades after the initial database setup."""
+    if _user_version(conn) >= 2:
+        return
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        conn.execute(
+            "CREATE VIRTUAL TABLE message_search USING fts5(content, session_id UNINDEXED)"
+        )
+        conn.execute(
+            """
+            INSERT INTO message_search(rowid, content, session_id)
+            SELECT id, content, session_id FROM messages
+            """
+        )
+        conn.executescript(
+            """
+            CREATE TRIGGER messages_search_insert AFTER INSERT ON messages BEGIN
+                INSERT INTO message_search(rowid, content, session_id)
+                VALUES (new.id, new.content, new.session_id);
+            END;
+            CREATE TRIGGER messages_search_update AFTER UPDATE OF content, session_id ON messages BEGIN
+                DELETE FROM message_search WHERE rowid = old.id;
+                INSERT INTO message_search(rowid, content, session_id)
+                VALUES (new.id, new.content, new.session_id);
+            END;
+            CREATE TRIGGER messages_search_delete AFTER DELETE ON messages BEGIN
+                DELETE FROM message_search WHERE rowid = old.id;
+            END;
+            """
+        )
+        conn.execute("PRAGMA user_version = 2")
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
 
 def _import_legacy(conn, path):
     try:
