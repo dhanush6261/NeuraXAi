@@ -37,7 +37,7 @@ class TestDatabase(unittest.TestCase):
         self.assertTrue(Path(memory.db_path()).is_file())
 
         with closing(db.connect(memory.db_path())) as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone(), (1,))
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone(), (2,))
             self.assertEqual(conn.execute("PRAGMA foreign_keys").fetchone(), (1,))
             tables = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
             self.assertTrue({"sessions", "messages", "facts", "metadata"} <= {name for (name,) in tables})
