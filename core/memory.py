@@ -117,26 +117,50 @@ def delete_session(session_id: int) -> bool:
 
 def get_facts():
     with closing(db.connect(db_path(), MEMORY_FILE)) as conn:
-        rows=conn.execute("SELECT key, value FROM facts WHERE key != 'user_name'").fetchall()
-    return {key: value for key, raw in rows if isinstance((value:=db.decode_value(raw)), list)}
+        rows = conn.execute(
+            "SELECT key, value FROM facts WHERE key != 'user_name'"
+        ).fetchall()
+    return {
+        key: value
+        for key, raw in rows
+        if isinstance((value := db.decode_value(raw)), list)
+    }
 
-def add_fact(category, value):
-    value=" ".join(value.split())
-    if not value:return False
+
+def add_fact(category: str, value: str) -> bool:
+    value = " ".join(value.split())
+    if not value:
+        return False
     with _WRITE_LOCK, closing(db.connect(db_path(), MEMORY_FILE)) as conn:
-        row=conn.execute("SELECT value FROM facts WHERE key=?", (category,)).fetchone()
-        values=db.decode_value(row[0]) if row else []
-        if not isinstance(values,list): values=[]
-        if any(item.casefold()==value.casefold() for item in values): return False
+        row = conn.execute("SELECT value FROM facts WHERE key = ?", (category,)).fetchone()
+        values = db.decode_value(row[0]) if row else []
+        if not isinstance(values, list):
+            values = []
+        if any(item.casefold() == value.casefold() for item in values):
+            return False
         values.append(value)
-        conn.execute("INSERT INTO facts (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=CURRENT_TIMESTAMP",(category,db.encode_value(values)))
+        conn.execute(
+            """
+            INSERT INTO facts (key, value) VALUES (?, ?)
+            ON CONFLICT(key) DO UPDATE SET
+                value = excluded.value, updated_at = CURRENT_TIMESTAMP
+            """,
+            (category, db.encode_value(values)),
+        )
     return True
 
-def remove_fact(category, value):
+
+def remove_fact(category: str, value: str) -> bool:
     with _WRITE_LOCK, closing(db.connect(db_path(), MEMORY_FILE)) as conn:
-        row=conn.execute("SELECT value FROM facts WHERE key=?", (category,)).fetchone()
-        values=db.decode_value(row[0]) if row else []
-        kept=[item for item in values if item.casefold()!=value.casefold()]
-        if len(kept)==len(values): return False
-        conn.execute("UPDATE facts SET value=? WHERE key=?", (db.encode_value(kept),category))
+        row = conn.execute("SELECT value FROM facts WHERE key = ?", (category,)).fetchone()
+        values = db.decode_value(row[0]) if row else []
+        if not isinstance(values, list):
+            return False
+        kept = [item for item in values if item.casefold() != value.casefold()]
+        if len(kept) == len(values):
+            return False
+        conn.execute(
+            "UPDATE facts SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?",
+            (db.encode_value(kept), category),
+        )
     return True
