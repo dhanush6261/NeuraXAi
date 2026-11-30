@@ -411,3 +411,49 @@ body {
   background: #512b30;
   color: #fff;
 }
+
+
+.session-search {
+  display: grid;
+  gap: 5px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+#session-search-input {
+  width: 100%;
+  border: 1px solid #555;
+  border-radius: 6px;
+  padding: 8px;
+  background: #343541;
+  color: #fff;
+}
+
+.search-results {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.search-result {
+  display: grid;
+  gap: 3px;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px;
+  background: #444654;
+  color: #fff;
+  cursor: pointer;
+  text-align: left;
+}
+
+.search-result span {
+  color: #d2d2da;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.search-result mark {
+  background: #f7c948;
+  color: #202123;
+}
