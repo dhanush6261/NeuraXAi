@@ -4,12 +4,14 @@ from flask import Flask, Response, jsonify, render_template, request
 from core import config
 from core.chat import stream_reply
 from core.intent import classify, extract_name, shortcut_reply
+from core.facts import parse, reply
 from core.language import detect_language
 from core.llm import OllamaError, ask_llm_stream
 from core.memory import (
     create_session,
     delete_session,
     get_history,
+    get_facts,
     get_session_messages,
     get_user_name,
     list_sessions,
@@ -92,6 +94,16 @@ def chat():
     if not user_msg:
         return jsonify(error="message must not be empty"), 400
 
+    command = parse(user_msg)
+    if command:
+        if not memory_on:
+            return Response("Memory is off, so I can't manage saved memories.", mimetype="text/plain")
+        from core import memory
+        response = reply(command, memory)
+        save_message("user", user_msg, session_id)
+        save_message("assistant", response, session_id)
+        return Response(response, mimetype="text/plain")
+
     language = detect_language(user_msg)
 
     # Deterministic shortcuts
@@ -129,7 +141,7 @@ def chat():
     # Build the LLM prompt (memory OFF -> no name, no history)
     history = get_history(session_id).strip() if memory_on else ""
     user_name = get_user_name() if memory_on else None
-    prompt = build_prompt(user_msg, language, user_name=user_name, history=history)
+    prompt = build_prompt(user_msg, language, user_name=user_name, history=history, facts=get_facts() if memory_on else None)
 
     # Handle initial Ollama failures
     chunks = iter(ask_llm_stream(prompt))
