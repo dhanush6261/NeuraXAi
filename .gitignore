@@ -32,3 +32,5 @@ Thumbs.db
 
 # Archives
 *.zip
+# Live evaluation output
+eval/results/
