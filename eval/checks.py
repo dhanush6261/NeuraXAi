@@ -4,7 +4,7 @@ import re
 
 def evaluate(response, checks):
     lines=[line for line in response.splitlines() if line.strip()]
-    bullets=sum(bool(re.match(r"^\\s*[-*]\\s+", line)) for line in lines)
+    bullets=sum(bool(re.match(r"^\s*[-*]\s+", line)) for line in lines)
     results=[]
     for check in checks:
         kind,value=check["kind"],check["value"]
