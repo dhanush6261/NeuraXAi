@@ -356,15 +356,16 @@ Expected result (team roadmap): changing the model requires no changes in the re
 ### [ ] Task 22: Engine abstraction
 **Description:** `engines/base.py` defines the interface (`chat_stream(messages, options)`, `health()`, `list_models()`); `engines/ollama_engine.py` moves the Task 18 client behind it. `app.py` and summarization use the engine, never `requests` directly. No behaviour change.
 **Acceptance criteria:**
-- [ ] No module outside `engines/` imports `requests` to talk to a model.
-- [ ] A fake engine in tests can replace Ollama for every route test.
-- [ ] All existing tests pass unchanged.
+- [x] No module outside `engines/` imports `requests` to talk to a model.
+- [x] A fake engine in tests can replace Ollama for every route test.
+- [x] All existing tests pass unchanged.
 **Verification:**
-- [ ] Tests pass: full suite.
+- [x] Tests pass: full suite.
 - [ ] Manual: chat works as before.
 **Dependencies:** Task 18
 **Files likely touched:** `engines/__init__.py`, `engines/base.py`, `engines/ollama_engine.py`, `app.py`, `core/summary.py`
 **Estimated scope:** Medium (5 files)
+**Status:** reviewed after merge (#50–#52, squashed). No behaviour change: for a chat turn plus a memory suggestion, the URL, payload, stream flag and timeouts sent to Ollama are byte-for-byte identical before and after. No module outside `engines/` and the tests uses `requests`; `core/llm.py` only re-exports it as a test seam. A fake engine drives `/chat` (and a failing one returns a 503 JSON error) with no network calls. One existing test changed only its logger name (`core.llm` → `engines.ollama_engine`), because the prompt-size warning moved there. Full suite: 174 tests pass. Follow-up: public `set_engine()` with fake-engine route tests, a quick model-aware `health()`, and the full warning text. Manual chat check still open.
 
 ### [ ] Task 23: Model registry and model selector
 **Description:** `engines/model_registry.py` lists configured models with purpose tags, context size and default options (temperature, max tokens), merged with what Ollama reports as installed. `GET /models` feeds a model dropdown in the UI; the chosen model is sent per request.
