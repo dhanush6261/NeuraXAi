@@ -88,6 +88,13 @@ OLLAMA_URL = _read("NEURAXAI_OLLAMA_URL", "http://localhost:11434", _base_url)
 CONNECT_TIMEOUT = _read("NEURAXAI_CONNECT_TIMEOUT", 3.0, _timeout)
 READ_TIMEOUT = _read("NEURAXAI_READ_TIMEOUT", 120.0, _timeout)
 TEMPERATURE = _read("NEURAXAI_TEMPERATURE", 0.7, _temperature)
+# Task 27 remains opt-in until Task 21 baselines and Task 26 latency samples
+# are committed.  This prevents model choices being presented as evidence-based
+# before the laptop evaluation has actually produced that evidence.
+ROUTING_ENABLED = _read("NEURAXAI_ROUTING_ENABLED", False, _boolean)
+ROUTING_CODE_MODEL = _read("NEURAXAI_ROUTING_CODE_MODEL", "qwen2.5-coder:3b", _model)
+ROUTING_TELUGU_MODEL = _read("NEURAXAI_ROUTING_TELUGU_MODEL", "qwen3.5:4b", _model)
+ROUTING_DEFAULT_MODEL = _read("NEURAXAI_ROUTING_DEFAULT_MODEL", MODEL, _model)
 MAX_MESSAGE_CHARS = _read("NEURAXAI_MAX_MESSAGE_CHARS", 4000, lambda value: _positive(int(value)))
 # Ollama's context window in tokens, sent as num_ctx. phi3:mini is a 4k-context
 # model; raise this for models (and RAM) that allow a larger window.

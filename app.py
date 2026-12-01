@@ -35,7 +35,7 @@ from core.memory import (
 )
 from core.prompt import build_messages
 from core.summary import maybe_summarize
-from engines.model_router import first_token_with_fallback
+from engines.model_router import choose_model, first_token_with_fallback
 from engines.hardware import recommend_models, system_info
 from engines.metrics import model_stats, record_request
 
@@ -375,6 +375,35 @@ def chat():
         )
 
     messages = messages_for(budget)
+
+    # An explicit dropdown choice is deliberate and must always beat routing.
+    # Auto-routing only selects tags that Ollama currently reports as installed.
+    if selected_model is None and config.ROUTING_ENABLED:
+        try:
+            installed_models = {item["name"] for item in list_models()}
+        except OllamaError as err:
+            return jsonify(error=str(err)), 503
+        routed_model = choose_model(
+            user_msg,
+            language,
+            {
+                "code": config.ROUTING_CODE_MODEL,
+                "telugu": config.ROUTING_TELUGU_MODEL,
+                "default": config.ROUTING_DEFAULT_MODEL,
+            },
+            installed_models,
+        )
+        if routed_model:
+            selected_model = resolve_model(routed_model)
+            # Ollama can change between the list and resolve calls (for
+            # example, after a local model is removed).  In that race retain
+            # the ordinary configured default instead of crashing the request.
+            if selected_model:
+                budget = config.context_budget(
+                    selected_model.get("context_tokens")
+                    or selected_model["options"].get("num_ctx")
+                    or config.NUM_CTX
+                )
 
     primary_model = selected_model["name"] if selected_model else config.MODEL
 
