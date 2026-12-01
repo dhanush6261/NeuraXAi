@@ -105,12 +105,12 @@ class TestOllamaClient(unittest.TestCase):
         done = b'{"done": true, "prompt_eval_count": %d}'
         with mock.patch.object(config, "CONTEXT_TOKENS", 1000):
             self.post.return_value = FakeResponse(lines=[b'{"message":{"content":"hi"}}', done % 1200])
-            with self.assertLogs("core.llm", level="WARNING") as logs:
+            with self.assertLogs("engines.ollama_engine", level="WARNING") as logs:
                 self.assertEqual(list(llm.ask_llm_stream(MESSAGES)), ["hi"])
             self.assertIn("Prompt used 1200 tokens", logs.output[0])
 
             self.post.return_value = FakeResponse(lines=[b'{"message":{"content":"hi"}}', done % 900])
-            with self.assertNoLogs("core.llm", level="WARNING"):
+            with self.assertNoLogs("engines.ollama_engine", level="WARNING"):
                 list(llm.ask_llm_stream(MESSAGES))
 
     def test_closing_generator_early_closes_response(self):
