@@ -5,12 +5,17 @@ from contextlib import closing
 import os
 from statistics import median
 
-from core import config, db
+from core import db, memory
 
 
 def stats_db_path():
-    """Keep anonymous performance data separate from the optional chat memory."""
-    return os.path.join(config.DATA_DIR, "neuraxai-stats.db")
+    """Keep anonymous performance data separate from the optional chat memory.
+
+    The file sits next to the memory database, so anything that redirects
+    memory storage (tests, eval runs) keeps its stats out of the real data
+    folder too.
+    """
+    return os.path.join(os.path.dirname(memory.db_path()), "neuraxai-stats.db")
 
 
 def record_request(model, first_token_ms, total_ms, tokens_per_second, success):

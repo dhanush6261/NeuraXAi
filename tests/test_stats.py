@@ -64,6 +64,15 @@ class TestPerformanceStats(unittest.TestCase):
         self.assertEqual(summary[0]["successes"], 1)
         self.assertEqual(summary[0]["failures"], 1)
 
+    def test_stats_file_follows_the_memory_folder(self):
+        # Tests and eval runs redirect memory storage; stats must follow it
+        # instead of landing in the real data folder.
+        with tempfile.TemporaryDirectory() as other, \
+                mock.patch.object(memory, "MEMORY_FILE", str(Path(other) / "memory.json")):
+            self.assertEqual(Path(metrics.stats_db_path()).parent, Path(other))
+            metrics.record_request("phi3:mini", 1.0, 2.0, None, True)
+            self.assertTrue((Path(other) / "neuraxai-stats.db").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

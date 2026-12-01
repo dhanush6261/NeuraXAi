@@ -1,13 +1,21 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import app as app_module
-from core import config
+from core import config, memory
 from core.tokens import message_tokens
 
 
 class TestModelsAPI(unittest.TestCase):
-    def setUp(self): self.client = app_module.app.test_client()
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        patcher = mock.patch.object(memory, "MEMORY_FILE", str(Path(temp.name) / "memory.json"))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.client = app_module.app.test_client()
 
     def test_models_returns_installed_registry_entries(self):
         with mock.patch.object(app_module, "list_models", return_value=[{"name":"phi3:mini","purpose":"general","options":{}}]):

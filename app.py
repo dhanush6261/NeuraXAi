@@ -363,26 +363,37 @@ def chat():
         )
 
     # Build role-tagged context (memory OFF -> no name, history, or facts).
-    messages = build_messages(
-        user_msg,
-        language,
-        user_name=get_user_name() if memory_on else None,
-        history=get_session_messages(session_id) if memory_on else None,
-        facts=get_facts() if memory_on else None,
-        summary=(get_session_summary(session_id) or {}).get("content") if memory_on else None,
-        budget=budget,
-    )
+    def messages_for(context_budget):
+        return build_messages(
+            user_msg,
+            language,
+            user_name=get_user_name() if memory_on else None,
+            history=get_session_messages(session_id) if memory_on else None,
+            facts=get_facts() if memory_on else None,
+            summary=(get_session_summary(session_id) or {}).get("content") if memory_on else None,
+            budget=context_budget,
+        )
+
+    messages = messages_for(budget)
 
     primary_model = selected_model["name"] if selected_model else config.MODEL
 
     request_started = time.perf_counter()
     def stream_for(model, selection=None):
         if selection is None and model == config.MODEL:
-            return ask_llm_stream(messages)
+            if model == primary_model:
+                return ask_llm_stream(messages)
+            # The fallback is the default model: size history to the default window.
+            return ask_llm_stream(messages_for(config.CONTEXT_TOKENS))
         if selection is None:
             selection = resolve_model(model)
         options = selection["options"] if selection else None
-        return ask_llm_stream(messages, model=model, options=options)
+        prompt = messages
+        if model != primary_model:
+            # A fallback may have a smaller window than the primary; trim history for it.
+            window = (selection or {}).get("context_tokens") or (options or {}).get("num_ctx") or config.NUM_CTX
+            prompt = messages_for(config.context_budget(window))
+        return ask_llm_stream(prompt, model=model, options=options)
 
     def fallback_stream():
         return stream_for(config.FALLBACK_MODEL)

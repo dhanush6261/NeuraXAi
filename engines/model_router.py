@@ -17,10 +17,11 @@ def first_token_with_fallback(
     """
     primary = iter(primary_stream)
     try:
-        return next(primary), primary, None
+        # A stream that ends without any text is an empty reply, not a failure.
+        return next(primary, ""), primary, None
     except EngineError:
         if fallback_stream is None:
             raise
 
     fallback = iter(fallback_stream())
-    return next(fallback), fallback, fallback_model
+    return next(fallback, ""), fallback, fallback_model

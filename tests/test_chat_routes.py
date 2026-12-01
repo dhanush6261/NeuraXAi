@@ -147,6 +147,11 @@ class TestChatPromptMemory(unittest.TestCase):
 
 class TestChatInputValidation(unittest.TestCase):
     def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        patcher = mock.patch.object(memory, "MEMORY_FILE", str(Path(temp.name) / "memory.json"))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.client = app_module.app.test_client()
 
     def test_rejects_non_object_and_invalid_json_bodies(self):
