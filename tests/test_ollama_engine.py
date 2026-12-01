@@ -1,7 +1,8 @@
 import unittest
 from unittest import mock
+from core import config
 from engines.base import EngineError
-from engines.ollama_engine import OllamaEngine
+from engines.ollama_engine import HEALTH_TIMEOUT, OllamaEngine
 
 class Response:
     def __init__(self, status=200, body=None, lines=()): self.status_code,self.body,self.lines,self.closed=status,body,lines,False
@@ -24,3 +25,16 @@ class TestOllamaEngine(unittest.TestCase):
     def test_missing_model_has_pull_hint(self):
         self.post.return_value=Response(status=404)
         with self.assertRaisesRegex(EngineError,"ollama pull"): list(OllamaEngine(model="missing:tag").chat_stream([]))
+    def test_health_is_quick_and_checks_the_configured_model(self):
+        self.get.return_value=Response(body={"models":[{"name":"phi3:latest"},{"name":"qwen3.5:4b"}]})
+        OllamaEngine(model="phi3").health()  # untagged names are listed as ":latest"
+        OllamaEngine(model="qwen3.5:4b").health()
+        self.assertEqual(self.get.call_args.kwargs["timeout"], (config.CONNECT_TIMEOUT, HEALTH_TIMEOUT))
+        with self.assertRaisesRegex(EngineError, r'Model "llama3:8b" is not installed\. Run: ollama pull llama3:8b'):
+            OllamaEngine(model="llama3:8b").health()
+    def test_prompt_warning_explains_what_it_means(self):
+        self.post.return_value=Response(lines=[b'{"message":{"content":"hi"}}',b'{"done":true,"prompt_eval_count":99999}'])
+        with self.assertLogs("engines.ollama_engine", level="WARNING") as logs:
+            list(OllamaEngine().chat_stream([]))
+        self.assertIn("Prompt used 99999 tokens", logs.output[0])
+        self.assertIn("Ollama may have cut the history", logs.output[0])

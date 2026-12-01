@@ -29,9 +29,25 @@ class StreamWithMetrics:
             close()
 
 
+def get_engine():
+    """Return the engine that chat and internal AI helpers currently use."""
+    return _ENGINE
+
+
+def set_engine(engine):
+    """Use ``engine`` for all model calls and return the previous one.
+
+    This is the seam for tests (a fake engine instead of Ollama) and for
+    choosing another engine later.
+    """
+    global _ENGINE
+    previous, _ENGINE = _ENGINE, engine
+    return previous
+
+
 def ask_llm_stream(messages, *, model=None, options=None):
     """Yield a streamed reply, optionally using one installed model and its options."""
-    engine = _ENGINE if model is None else OllamaEngine(model=model)
+    engine = _ENGINE if model is None else _ENGINE.for_model(model)
     metrics = {}
     return StreamWithMetrics(engine.chat_stream(messages, options=options, metrics=metrics), metrics)
 

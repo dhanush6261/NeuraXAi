@@ -17,9 +17,21 @@ class Engine(ABC):
 
     @abstractmethod
     def chat_stream(
-        self, messages: Sequence[Message], *, options: dict[str, Any] | None = None
+        self,
+        messages: Sequence[Message],
+        *,
+        options: dict[str, Any] | None = None,
+        metrics: dict[str, Any] | None = None,
     ) -> Iterator[str]:
-        """Yield a streamed assistant reply."""
+        """Yield a streamed assistant reply; fill ``metrics`` with aggregate stats if given."""
+
+    def for_model(self, model: str) -> "Engine":
+        """Return an engine that serves *model*.
+
+        Engines without per-request model choice (such as test fakes) return
+        themselves.
+        """
+        return self
 
     @abstractmethod
     def chat(

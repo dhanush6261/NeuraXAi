@@ -12,6 +12,8 @@ from core import config
 from engines.base import Engine, EngineError, Message
 
 _LOG = logging.getLogger(__name__)
+# A health check should answer fast; it never waits for a model to generate.
+HEALTH_TIMEOUT = 5.0
 
 
 class OllamaEngine(Engine):
@@ -90,23 +92,47 @@ class OllamaEngine(Engine):
             raise EngineError("Ollama sent an invalid summary response.") from err
         finally: response.close()
 
-    def list_models(self):
-        try: response=requests.get(f"{self.base_url}/api/tags", timeout=(config.CONNECT_TIMEOUT, config.READ_TIMEOUT))
-        except (requests.ConnectionError, requests.Timeout) as err: raise self._unreachable() from err
-        try:
-            self._raise_for_status(response); data=response.json(); models=data.get("models", []) if isinstance(data, dict) else None
-            if not isinstance(models, list): raise ValueError
-            return [item["name"] for item in models if isinstance(item, dict) and isinstance(item.get("name"), str)]
-        except (ValueError, requests.RequestException) as err: raise EngineError("Ollama sent an invalid model list.") from err
-        finally: response.close()
+    def for_model(self, model):
+        return OllamaEngine(model=model, base_url=self._base_url)
 
-    def health(self): self.list_models()
+    def list_models(self, *, timeout=None):
+        try:
+            response = requests.get(
+                f"{self.base_url}/api/tags",
+                timeout=timeout or (config.CONNECT_TIMEOUT, config.READ_TIMEOUT),
+            )
+        except (requests.ConnectionError, requests.Timeout) as err:
+            raise self._unreachable() from err
+        try:
+            self._raise_for_status(response)
+            data = response.json()
+            models = data.get("models", []) if isinstance(data, dict) else None
+            if not isinstance(models, list):
+                raise ValueError
+            return [item["name"] for item in models if isinstance(item, dict) and isinstance(item.get("name"), str)]
+        except (ValueError, requests.RequestException) as err:
+            raise EngineError("Ollama sent an invalid model list.") from err
+        finally:
+            response.close()
+
+    def health(self):
+        """Raise EngineError unless Ollama answers quickly and has the configured model."""
+        installed = self.list_models(timeout=(config.CONNECT_TIMEOUT, HEALTH_TIMEOUT))
+        # Ollama lists an untagged model "phi3" as "phi3:latest".
+        wanted = {self.model, f"{self.model}:latest"}
+        if not wanted & set(installed):
+            raise EngineError(f'Model "{self.model}" is not installed. Run: ollama pull {self.model}')
 
     @staticmethod
     def _warn_prompt(data):
         used=data.get("prompt_eval_count")
         if isinstance(used, int) and used > config.CONTEXT_TOKENS:
-            _LOG.warning("Prompt used %d tokens, more than the %d-token context budget.", used, config.CONTEXT_TOKENS)
+            _LOG.warning(
+                "Prompt used %d tokens, more than the %d-token context budget; the token "
+                "estimate is too low for this model and Ollama may have cut the history.",
+                used,
+                config.CONTEXT_TOKENS,
+            )
 
     @staticmethod
     def _save_stream_metrics(data, metrics):
