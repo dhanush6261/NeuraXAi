@@ -102,6 +102,11 @@ def save(model, records, out_dir, baseline=False):
     return path, output["summary"]
 
 
+def can_save_baseline(records):
+    """Return false when transport failures would make a baseline misleading."""
+    return not any(record["error"] is not None for record in records)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--model", required=True, help="Ollama model tag, e.g. phi3:mini")
@@ -112,6 +117,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     records = run(args.model, args.url)
+    if args.baseline and not can_save_baseline(records):
+        parser.error("refusing to save a baseline because one or more prompts had model errors")
     path, summary = save(args.model, records, args.out, args.baseline)
     width = max(len(name) for name in summary)
     for name, row in summary.items():
