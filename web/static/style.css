@@ -90,6 +90,12 @@ body {
   background: #444654;
 }
 
+.session-select.generating::after {
+  content: " · generating";
+  color: #82e6bc;
+  font-size: 12px;
+}
+
 .session-delete {
   width: 28px;
   border-radius: 6px;
