@@ -39,6 +39,10 @@ from engines.model_router import choose_model, first_token_with_fallback
 from engines.hardware import recommend_models, system_info
 from engines.metrics import model_stats, record_request
 from safety.audit import AuditLog
+from safety.policy import SafetyTier
+from tools.calculator import evaluate
+from tools.executor import ToolExecutor
+from tools.registry import Tool, ToolRegistry
 
 
 class _Request(Request):
@@ -61,6 +65,21 @@ app.request_class = _Request
 # Reject oversized bodies before they are read. A JSON-escaped character can
 # take up to 12 bytes ("\ud83d\ude00"), plus room for the other fields.
 app.config["MAX_CONTENT_LENGTH"] = config.MAX_MESSAGE_CHARS * 12 + 1024
+
+_TOOLS = ToolRegistry()
+_TOOLS.register(Tool(
+    name="calculator",
+    description="Evaluate a safe arithmetic expression.",
+    input_schema={
+        "type": "object",
+        "properties": {"expression": {"type": "string"}},
+        "required": ["expression"],
+        "additionalProperties": False,
+    },
+    tier=SafetyTier.T0,
+    handler=evaluate,
+))
+_TOOL_EXECUTOR = ToolExecutor(_TOOLS)
 
 
 @app.errorhandler(413)
@@ -305,6 +324,15 @@ def chat():
     if not user_msg:
         return jsonify(error="message must not be empty"), 400
 
+    calculation = _calculator_expression(user_msg)
+    if calculation is not None:
+        result = _TOOL_EXECUTOR.execute("calculator", {"expression": calculation})
+        reply = str(result.output) if result.ok else f"Calculator error: {result.error}"
+        if memory_on:
+            save_message("user", user_msg, session_id)
+            save_message("assistant", reply, session_id)
+        return Response(reply, mimetype="text/plain")
+
     command = parse(user_msg)
     if command:
         if not memory_on:
@@ -480,6 +508,13 @@ def chat():
         # Summarize after the reply has been delivered, so the user never waits for it.
         response.call_on_close(lambda: _summarize_quietly(session_id))
     return response
+
+
+def _calculator_expression(message):
+    """Recognise the explicit calculator request form for Task 29."""
+    import re
+    match = re.fullmatch(r"(?:calculate|calc)\s+(.+?)\??", message.strip(), re.IGNORECASE)
+    return match.group(1) if match else None
 
 
 if __name__ == "__main__":
