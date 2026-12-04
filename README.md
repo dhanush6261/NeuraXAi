@@ -359,6 +359,29 @@ The automated unittest suite covers Flask routes, SQLite migration/storage, sess
 - [ ] Existing memory survives the upgrade.
 - [ ] Automated tests pass on the target environment.
 
+### v0.5.0 / v0.6.0 release checks
+
+The Stage 5 and Stage 6 implementation is on `main`, but a release tag must
+wait for these target-laptop checks. They use real local data and Ollama, so
+the automated suite cannot replace them.
+
+- [ ] Upgrade a copy of a v0.4.0 `data/memory.json`; confirm that
+  `data/memory.json.bak` exists after the first start.
+- [ ] Create two chats, switch between them, search both, edit a fact, then
+  export, wipe and import the backup. Confirm that sessions, facts and
+  messages return while wipe-all leaves no readable data before the import.
+- [ ] Restart the app and confirm that the selected chat, saved facts and
+  memory switch still behave as expected.
+- [ ] Select two installed models from the Model dropdown, send one request
+  with each, then reload the page and confirm that the selection persists.
+- [ ] Check `http://127.0.0.1:5000/health` for the selected model and
+  `http://127.0.0.1:5000/stats` after several requests. No message text must
+  appear in the stats response.
+- [ ] Test a missing primary model with a configured fallback; confirm the UI
+  names the fallback model and that an already-started reply is never replaced.
+- [ ] Confirm the committed evaluation baselines: qwen3.5:4b scores 90% with
+  routing both OFF and ON; routing ON is slower, so it remains opt-in.
+
 ## Memory and API
 
 Memory uses a local SQLite database (`data/neuraxai.db`) for facts, sessions, messages, search and summaries. On first use, a legacy `data/memory.json` is imported once and retained as `data/memory.json.bak`. The JSON below is the legacy import format:
@@ -389,6 +412,10 @@ The backend includes up to ten recent valid history entries from the selected ch
 | `/memory/import` | POST | Preview, merge or replace from a backup |
 | `/suggestions` | POST | Generate approval-only fact suggestions when memory is enabled |
 | `/suggestions/approve` | POST | Save one approved suggested fact |
+| `/models` | GET | List installed models with registry options |
+| `/health` | GET | Check Ollama reachability and a selected/default model |
+| `/system` | GET | Show local hardware and model-fit recommendations |
+| `/stats` | GET | Return privacy-safe per-model performance medians |
 | `http://127.0.0.1:11434/api/chat` | POST | Local Ollama chat generation |
 
 Test the Flask endpoint in a separate PowerShell terminal while the app is running:
@@ -424,8 +451,8 @@ The following stages and version numbers are proposed planning milestones, not c
 | 2 | v0.1–0.2 | Local LLM integration | Implemented in baseline |
 | 3 | v0.3.0 | Web UI and basic memory | Baseline implemented |
 | 4 | v0.4.0 | Intelligence and stability | Automated CI verified; target-device acceptance and historical tag pending |
-| 5 | v0.5.0 | Advanced memory and chat sessions | In progress on `main` |
-| 6 | v0.6.0 | Tool registry, calculator, date/time, PDF/Excel | Planned |
+| 5 | v0.5.0 | Advanced memory and chat sessions | Implemented on `main`; target-laptop release checks and tag pending |
+| 6 | v0.6.0 | Multi-model AI engine, evaluation and routing | Implemented on `main`; target-laptop release checks and tag pending |
 | 7 | v0.7.0 | Document intelligence and RAG | Planned |
 | 8 | v0.8.0 | Live web search and optional cloud models | Planned |
 | 9 | v0.9.0 | Coding and freelance productivity | Planned |
