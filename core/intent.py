@@ -68,7 +68,7 @@ _PHRASES = {
         )),
         (Intent.ASK_NAME, (
             "what is my name", "what's my name", "whats my name", "do you know my name",
-            "naa peru enti", "నా పేరు ఏమిటి", "నా పేరు ఏంటి",
+            "naa peru", "naa peru enti", "నా పేరు ఏమిటి", "నా పేరు ఏంటి",
         )),
     )
     for phrase in phrases

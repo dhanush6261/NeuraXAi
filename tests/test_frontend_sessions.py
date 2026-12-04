@@ -28,6 +28,12 @@ class FrontendSessionTests(unittest.TestCase):
             r"if\s*\(\s*session\.id\s*!==\s*DEFAULT_SESSION_ID\s*\)\s*\{[\s\S]*?session-delete",
         )
 
+    def test_generation_locks_session_navigation_and_new_chat_creation(self):
+        self.assertIn("function setSessionNavigationEnabled(enabled)", self.script)
+        self.assertIn("setSessionNavigationEnabled(false);", self.script)
+        self.assertIn("setSessionNavigationEnabled(true);", self.script)
+        self.assertIn("if (isGenerating || isCreatingSession) return;", self.script)
+
 
 if __name__ == "__main__":
     unittest.main()

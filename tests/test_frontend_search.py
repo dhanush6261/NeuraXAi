@@ -4,6 +4,7 @@ from pathlib import Path
 
 
 APP_JS = Path(__file__).resolve().parents[1] / "web" / "static" / "app.js"
+TEMPLATE = Path(__file__).resolve().parents[1] / "web" / "templates" / "index.html"
 
 
 class TestFrontendSearchContract(unittest.TestCase):
@@ -17,6 +18,13 @@ class TestFrontendSearchContract(unittest.TestCase):
         self.assertIn("searchTimer = setTimeout(searchSessions, 200);", source)
         self.assertNotIn('searchInput.addEventListener("input", () => searchSessions());', source)
         self.assertEqual(source.count("if (searchId !== latestSearch) return;"), 2)
+
+    def test_search_has_a_clear_button(self):
+        source = APP_JS.read_text(encoding="utf-8")
+        template = TEMPLATE.read_text(encoding="utf-8")
+        self.assertIn('id="clear-session-search"', template)
+        self.assertIn("function clearSessionSearch()", source)
+        self.assertIn("clearSearchButton.addEventListener(\"click\"", source)
 
 
 if __name__ == "__main__":

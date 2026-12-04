@@ -108,6 +108,7 @@ class TestClassify(unittest.TestCase):
             ("నువ్వు ఎవరు?", Intent.IDENTITY),
             ("what is my name", Intent.ASK_NAME),
             ("what's my name", Intent.ASK_NAME),
+            ("naa peru", Intent.ASK_NAME),
             ("naa peru enti", Intent.ASK_NAME),
             ("నా పేరు ఏమిటి", Intent.ASK_NAME),
             ("high school", None),

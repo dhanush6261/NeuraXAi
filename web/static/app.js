@@ -17,6 +17,7 @@ const memoryPanel = document.getElementById("memory-panel");
 const memoryList = document.getElementById("memory-list");
 const clearMemoryButton = document.getElementById("clear-memory-btn");
 const searchInput = document.getElementById("session-search-input");
+const clearSearchButton = document.getElementById("clear-session-search");
 const searchResults = document.getElementById("search-results");
 
 try {
@@ -79,6 +80,7 @@ let controller = null;
 let isGenerating = false;
 let shouldAutoScroll = true;
 let activeSessionId = null;
+let isCreatingSession = false;
 
 async function requestJSON(url, options) {
   const response = await fetch(url, options);
@@ -98,6 +100,16 @@ function rememberSession(sessionId) {
   }
 }
 
+function setSessionNavigationEnabled(enabled) {
+  newChatButton.disabled = !enabled || isCreatingSession;
+  sessionList.querySelectorAll("button").forEach((button) => {
+    button.disabled = !enabled;
+  });
+  searchResults.querySelectorAll("button").forEach((button) => {
+    button.disabled = !enabled;
+  });
+}
+
 function renderSessions(sessions) {
   sessionList.replaceChildren();
   sessions.forEach((session) => {
@@ -109,6 +121,7 @@ function renderSessions(sessions) {
     select.className = "session-select";
     select.textContent = session.title;
     select.classList.toggle("active", session.id === activeSessionId);
+    select.disabled = isGenerating;
     select.addEventListener("click", () => activateSession(session.id));
 
     row.append(select);
@@ -119,6 +132,7 @@ function renderSessions(sessions) {
       remove.textContent = "×";
       remove.title = "Delete chat";
       remove.setAttribute("aria-label", `Delete ${session.title}`);
+      remove.disabled = isGenerating;
       remove.addEventListener("click", () => removeSession(session.id));
       row.append(remove);
     }
@@ -143,8 +157,16 @@ async function activateSession(sessionId) {
 }
 
 async function createNewSession() {
-  const session = await requestJSON("/sessions", { method: "POST" });
-  await activateSession(session.id);
+  if (isGenerating || isCreatingSession) return;
+  isCreatingSession = true;
+  setSessionNavigationEnabled(false);
+  try {
+    const session = await requestJSON("/sessions", { method: "POST" });
+    await activateSession(session.id);
+  } finally {
+    isCreatingSession = false;
+    setSessionNavigationEnabled(!isGenerating);
+  }
 }
 
 async function removeSession(sessionId) {
@@ -193,6 +215,19 @@ function appendHighlightedSnippet(parent, snippet) {
 let searchTimer = null;
 let latestSearch = 0;
 
+function updateSearchClearButton() {
+  clearSearchButton.hidden = !searchInput.value;
+}
+
+function clearSessionSearch() {
+  clearTimeout(searchTimer);
+  latestSearch += 1;
+  searchInput.value = "";
+  searchResults.replaceChildren();
+  searchResults.hidden = true;
+  updateSearchClearButton();
+}
+
 async function searchSessions() {
   const query = searchInput.value.trim();
   // Replies can arrive out of order; only the newest search may show results.
@@ -217,9 +252,9 @@ async function searchSessions() {
       const snippet = document.createElement("span");
       appendHighlightedSnippet(snippet, result.snippet);
       button.append(title, snippet);
+      button.disabled = isGenerating;
       button.addEventListener("click", async () => {
-        searchInput.value = "";
-        searchResults.hidden = true;
+        clearSessionSearch();
         await activateSession(result.session_id);
       });
       searchResults.append(button);
@@ -232,8 +267,14 @@ async function searchSessions() {
 
 // Wait for a short pause in typing instead of searching on every keystroke.
 searchInput.addEventListener("input", () => {
+  updateSearchClearButton();
   clearTimeout(searchTimer);
   searchTimer = setTimeout(searchSessions, 200);
+});
+
+clearSearchButton.addEventListener("click", () => {
+  clearSessionSearch();
+  searchInput.focus();
 });
 
 async function initializeModels() {
@@ -431,6 +472,7 @@ async function sendMessage() {
   const myController = new AbortController();
   controller = myController;
   isGenerating = true;
+  setSessionNavigationEnabled(false);
   setButtonState("stop");
 
   try {
@@ -500,6 +542,7 @@ async function sendMessage() {
       controller = null;
       isGenerating = false;
       setButtonState("send");
+      setSessionNavigationEnabled(true);
     }
   }
 }
