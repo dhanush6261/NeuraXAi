@@ -15,6 +15,17 @@ INSTALLED = set(ROUTES.values())
 
 
 class TestRoutingRules(unittest.TestCase):
+    def test_shipped_routes_all_select_the_best_verified_model(self):
+        candidates = {
+            "code": config.ROUTING_CODE_MODEL,
+            "telugu": config.ROUTING_TELUGU_MODEL,
+            "default": config.ROUTING_DEFAULT_MODEL,
+        }
+        installed = {"phi3:mini", "qwen3.5:4b"}
+        self.assertEqual(choose_model("Write a Python function", "english", candidates, installed), "qwen3.5:4b")
+        self.assertEqual(choose_model("తెలుగులో వివరించు", "telugu", candidates, installed), "qwen3.5:4b")
+        self.assertEqual(choose_model("Explain gravity", "english", candidates, installed), "qwen3.5:4b")
+
     def test_code_beats_language(self):
         self.assertEqual(
             choose_model("Python function rayandi", "telugu", ROUTES, INSTALLED),
@@ -46,7 +57,7 @@ class TestRoutingChatIntegration(unittest.TestCase):
                 mock.patch.object(app_module, "ask_llm_stream", return_value=iter(["ok"])) as stream:
             response = self.client.post("/chat", json={"message": "Write a Python function", "memory": False})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(stream.call_args.kwargs["model"], "qwen2.5-coder:3b")
+        self.assertEqual(stream.call_args.kwargs["model"], "qwen3.5:4b")
 
     def test_manual_choice_overrides_auto_route(self):
         with mock.patch.object(config, "ROUTING_ENABLED", True), \
