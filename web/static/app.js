@@ -81,6 +81,7 @@ let isGenerating = false;
 let shouldAutoScroll = true;
 let activeSessionId = null;
 let isCreatingSession = false;
+const generatingSessions = new Map();
 
 async function requestJSON(url, options) {
   const response = await fetch(url, options);
@@ -100,16 +101,6 @@ function rememberSession(sessionId) {
   }
 }
 
-function setSessionNavigationEnabled(enabled) {
-  newChatButton.disabled = !enabled || isCreatingSession;
-  sessionList.querySelectorAll("button").forEach((button) => {
-    button.disabled = !enabled;
-  });
-  searchResults.querySelectorAll("button").forEach((button) => {
-    button.disabled = !enabled;
-  });
-}
-
 function renderSessions(sessions) {
   sessionList.replaceChildren();
   sessions.forEach((session) => {
@@ -121,7 +112,7 @@ function renderSessions(sessions) {
     select.className = "session-select";
     select.textContent = session.title;
     select.classList.toggle("active", session.id === activeSessionId);
-    select.disabled = isGenerating || isCreatingSession;
+    select.classList.toggle("generating", generatingSessions.has(session.id));
     select.addEventListener("click", () => activateSession(session.id));
 
     row.append(select);
@@ -132,7 +123,8 @@ function renderSessions(sessions) {
       remove.textContent = "×";
       remove.title = "Delete chat";
       remove.setAttribute("aria-label", `Delete ${session.title}`);
-      remove.disabled = isGenerating || isCreatingSession;
+      // A streamed reply saves into this session when it completes.
+      remove.disabled = isCreatingSession || generatingSessions.has(session.id);
       remove.addEventListener("click", () => removeSession(session.id));
       row.append(remove);
     }
@@ -151,21 +143,29 @@ async function activateSession(sessionId) {
   rememberSession(sessionId);
   chatBox.replaceChildren();
   data.messages.forEach((message) => addMessage(message.content, message.role === "user" ? "user" : "ai"));
+  const generation = generatingSessions.get(sessionId);
+  if (generation) {
+    addMessage(generation.message, "user");
+    const inFlightReply = addMessage("", "ai");
+    generation.container = inFlightReply;
+    renderReply(inFlightReply, generation.text);
+  }
   shouldAutoScroll = true;
   scrollBottom(true);
   await refreshSessions();
 }
 
 async function createNewSession() {
-  if (isGenerating || isCreatingSession) return;
+  if (isCreatingSession) return;
   isCreatingSession = true;
-  setSessionNavigationEnabled(false);
+  newChatButton.disabled = true;
   try {
     const session = await requestJSON("/sessions", { method: "POST" });
     await activateSession(session.id);
   } finally {
     isCreatingSession = false;
-    setSessionNavigationEnabled(!isGenerating);
+    newChatButton.disabled = false;
+    await refreshSessions();
   }
 }
 
@@ -252,7 +252,6 @@ async function searchSessions() {
       const snippet = document.createElement("span");
       appendHighlightedSnippet(snippet, result.snippet);
       button.append(title, snippet);
-      button.disabled = isGenerating;
       button.addEventListener("click", async () => {
         clearSessionSearch();
         await activateSession(result.session_id);
@@ -470,9 +469,12 @@ async function sendMessage() {
   const aiDiv = addMessage("", "ai");
 
   const myController = new AbortController();
+  const requestSessionId = activeSessionId || DEFAULT_SESSION_ID;
+  const generation = { message: msg, text: "", container: aiDiv };
+  generatingSessions.set(requestSessionId, generation);
   controller = myController;
   isGenerating = true;
-  setSessionNavigationEnabled(false);
+  void refreshSessions();
   setButtonState("stop");
 
   try {
@@ -519,30 +521,32 @@ async function sendMessage() {
       if (done) break;
 
       fullText += decoder.decode(value, { stream: true });
-      renderReply(aiDiv, fullText);
-      scrollBottom();
+      generation.text = fullText;
+      renderReply(generation.container, fullText);
+      if (activeSessionId === requestSessionId) scrollBottom();
     }
     fullText += decoder.decode();
-    renderReply(aiDiv, fullText);
+    generation.text = fullText;
+    renderReply(generation.container, fullText);
     void showSuggestions(msg, fullText, aiDiv);
-    await refreshSessions();
   } catch (err) {
     if (err.name === "AbortError") {
       const note = document.createElement("div");
       note.className = "stopped-note";
       note.textContent = "Generation stopped";
-      aiDiv.append(note);
-      scrollBottom();
+      generation.container.append(note);
+      if (activeSessionId === requestSessionId) scrollBottom();
     } else {
-      aiDiv.classList.add("error");
-      aiDiv.textContent = "Could not complete the chat request. Try again.";
+      generation.container.classList.add("error");
+      generation.container.textContent = "Could not complete the chat request. Try again.";
     }
   } finally {
     if (controller === myController) {
       controller = null;
       isGenerating = false;
       setButtonState("send");
-      setSessionNavigationEnabled(true);
+      generatingSessions.delete(requestSessionId);
+      await refreshSessions();
     }
   }
 }
