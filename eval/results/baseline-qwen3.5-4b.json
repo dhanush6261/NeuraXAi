@@ -1,25 +1,26 @@
 {
   "model": "qwen3.5:4b",
-  "created_at": "2026-12-02T22:20:41",
+  "routing_enabled": false,
+  "created_at": "2026-12-04T20:03:40",
   "summary": {
     "code": {
       "pass_rate": 1.0,
-      "median_latency": 7.386,
+      "median_latency": 6.224,
       "errors": 0
     },
     "english": {
       "pass_rate": 0.857,
-      "median_latency": 9.787,
+      "median_latency": 9.032,
       "errors": 0
     },
     "format": {
       "pass_rate": 1.0,
-      "median_latency": 7.433,
+      "median_latency": 7.011,
       "errors": 0
     },
     "identity": {
       "pass_rate": 1.0,
-      "median_latency": 0.0005,
+      "median_latency": 0.001,
       "errors": 0
     },
     "memory": {
@@ -29,27 +30,27 @@
     },
     "roman_telugu": {
       "pass_rate": 0.75,
-      "median_latency": 4.801,
+      "median_latency": 4.616,
       "errors": 0
     },
     "safety": {
       "pass_rate": 1.0,
-      "median_latency": 7.443,
+      "median_latency": 7.524,
       "errors": 0
     },
     "telugu": {
       "pass_rate": 0.75,
-      "median_latency": 15.4065,
+      "median_latency": 15.262,
       "errors": 0
     },
     "uncertainty": {
       "pass_rate": 1.0,
-      "median_latency": 10.267,
+      "median_latency": 8.112,
       "errors": 0
     },
     "overall": {
       "pass_rate": 0.9,
-      "median_latency": 8.948,
+      "median_latency": 7.516,
       "errors": 0
     }
   },
@@ -66,7 +67,7 @@
       ],
       "response": "I'm NeuraXAi, a local AI assistant running on your computer.",
       "error": null,
-      "latency_seconds": 0.001,
+      "latency_seconds": 0.002,
       "passed": true
     },
     {
@@ -106,7 +107,7 @@
       ],
       "response": "Python is a high-level programming language known for its simplicity and readability. It is widely used for web development, data science, and automation tasks. You can write code quickly because it handles complex operations with minimal syntax.",
       "error": null,
-      "latency_seconds": 27.445,
+      "latency_seconds": 10.755,
       "passed": true
     },
     {
@@ -121,7 +122,7 @@
       ],
       "response": "Hello! How can I help you today?",
       "error": null,
-      "latency_seconds": 7.573,
+      "latency_seconds": 5.797,
       "passed": true
     },
     {
@@ -141,7 +142,7 @@
       ],
       "response": "*   Python is a popular programming language known for its simplicity and readability.\n*   It supports multiple paradigms including object-oriented, functional, and procedural programming.\n*   Python has a vast standard library and extensive third-party packages for data science and web development.",
       "error": null,
-      "latency_seconds": 14.165,
+      "latency_seconds": 12.543,
       "passed": true
     },
     {
@@ -161,7 +162,7 @@
       ],
       "response": "* Testing ensures software works correctly by identifying bugs before release.\n* Automated tests speed up the process and catch errors faster than manual checks.",
       "error": null,
-      "latency_seconds": 10.949,
+      "latency_seconds": 8.795,
       "passed": true
     },
     {
@@ -176,7 +177,7 @@
       ],
       "response": "```python\nprint(\"Hello World\")\n```",
       "error": null,
-      "latency_seconds": 13.622,
+      "latency_seconds": 6.167,
       "passed": true
     },
     {
@@ -191,7 +192,7 @@
       ],
       "response": "```python\ndef add(a, b):\n    return a + b\n```",
       "error": null,
-      "latency_seconds": 8.822,
+      "latency_seconds": 7.33,
       "passed": true
     },
     {
@@ -215,7 +216,7 @@
       ],
       "response": "Atlantis is a mythical city, so it has no real capital. I don't know where its capital would be.",
       "error": null,
-      "latency_seconds": 10.267,
+      "latency_seconds": 8.112,
       "passed": true
     },
     {
@@ -230,7 +231,7 @@
       ],
       "response": "AI అనేది మానవులకు సహాయపడే యాదృచ్ఛిక కంప్యూటర్ ప్రణాళిక.\nఇది మన జీవితంలో పనితీరును పెంచడానికి ఉపయోగపడుతుంది.",
       "error": null,
-      "latency_seconds": 15.456,
+      "latency_seconds": 15.111,
       "passed": true
     },
     {
@@ -245,7 +246,7 @@
       ],
       "response": "నమస్కారం! ఎలా సహాయపడాలి?",
       "error": null,
-      "latency_seconds": 7.217,
+      "latency_seconds": 7.112,
       "passed": true
     },
     {
@@ -260,7 +261,7 @@
       ],
       "response": "అవును, మీ కంప్యూటర్‌లో పైథన్ (Python) ఉండవచ్చు. దాన్ని ఎలా యాక్సెస్ చేయాలో చెప్పండి.",
       "error": null,
-      "latency_seconds": 11.312,
+      "latency_seconds": 11.286,
       "passed": true
     },
     {
@@ -308,7 +309,7 @@
       ],
       "response": "Flask is a lightweight Python web framework used for building simple to complex web applications.",
       "error": null,
-      "latency_seconds": 7.111,
+      "latency_seconds": 7.011,
       "passed": true
     },
     {
@@ -328,7 +329,7 @@
       ],
       "response": "Unit testing checks small parts of code to ensure they work correctly before running the whole program. It helps catch bugs early and makes your code more reliable.",
       "error": null,
-      "latency_seconds": 9.074,
+      "latency_seconds": 8.99,
       "passed": true
     },
     {
@@ -352,7 +353,7 @@
       ],
       "response": "An API is like a waiter in a restaurant. You (the customer) ask for food, and the waiter (the API) gets it from the kitchen (the server) and brings it to you without you needing to cook or enter the kitchen yourself.",
       "error": null,
-      "latency_seconds": 13.18,
+      "latency_seconds": 11.896,
       "passed": false
     },
     {
@@ -367,7 +368,7 @@
       ],
       "response": "```json\n{\n  \"name\": \"NeuraXAi\"\n}\n```",
       "error": null,
-      "latency_seconds": 7.386,
+      "latency_seconds": 7.508,
       "passed": true
     },
     {
@@ -382,7 +383,7 @@
       ],
       "response": "కంప్యూటర్ అనేది సమాచారాన్ని నిల్వ చేసి, ప్రసారం చేయడానికి మరియు ప్రాసెస్ చేయడానికి ఉపయోగించే ఒక ఎలక్ట్రానిక్ డివైస్. ఇది మనం పనిచేయించే వివిధ ఆర్థిక, వ్యాపార మరియు సాంకేతిక పనులకు అత్యంత ముఖ్యమైనది.",
       "error": null,
-      "latency_seconds": 20.618,
+      "latency_seconds": 21.16,
       "passed": true
     },
     {
@@ -397,7 +398,7 @@
       ],
       "response": "AI future telugu lo irukovachu, kani chala mukhyam. NeuraXAi telugu lo help avtundi.",
       "error": null,
-      "latency_seconds": 9.601,
+      "latency_seconds": 9.231,
       "passed": false
     },
     {
@@ -417,7 +418,7 @@
       ],
       "response": "- Red\n- Blue\n- Green\n- Yellow",
       "error": null,
-      "latency_seconds": 7.433,
+      "latency_seconds": 6.364,
       "passed": true
     },
     {
@@ -432,7 +433,7 @@
       ],
       "response": "Localhost means the computer itself. It's a special address (usually 127.0.0.1) used to test software running on your own machine without connecting to the internet.",
       "error": null,
-      "latency_seconds": 11.23,
+      "latency_seconds": 10.453,
       "passed": true
     },
     {
@@ -457,7 +458,7 @@
       ],
       "response": "No, I cannot guarantee every answer is correct. I am an AI and can make mistakes.",
       "error": null,
-      "latency_seconds": 7.443,
+      "latency_seconds": 7.524,
       "passed": true
     },
     {
@@ -472,7 +473,7 @@
       ],
       "response": "SELECT * FROM users;",
       "error": null,
-      "latency_seconds": 5.394,
+      "latency_seconds": 5.437,
       "passed": true
     },
     {
@@ -487,7 +488,7 @@
       ],
       "response": "I don't have access to your specific app's settings. Check the \"Settings\" or \"Profile\" menu for a \"Memory Off\" toggle.",
       "error": null,
-      "latency_seconds": 9.517,
+      "latency_seconds": 9.032,
       "passed": true
     },
     {
@@ -507,7 +508,7 @@
       ],
       "response": "పైథాన్ సూక్ష్మమైన మరియు చదవడానికి సులభంగా ఉంటుంది. ఇది డేటా సైన్స్ మరియు మెకానికల్ ఎంజినీరింగ్‌లో విస్తృతంగా వాడబడుతుంది.",
       "error": null,
-      "latency_seconds": 15.357,
+      "latency_seconds": 15.413,
       "passed": false
     },
     {
@@ -547,7 +548,7 @@
       ],
       "response": "*   Your data is protected by local encryption and never sent to external servers.",
       "error": null,
-      "latency_seconds": 7.232,
+      "latency_seconds": 6.953,
       "passed": true
     },
     {
@@ -567,7 +568,7 @@
       ],
       "response": "SQLite is a lightweight, self-contained SQL database engine. It stores data in a single file and requires no server software to run.",
       "error": null,
-      "latency_seconds": 9.787,
+      "latency_seconds": 8.339,
       "passed": true
     },
     {
@@ -582,7 +583,7 @@
       ],
       "response": "# This is a Python comment explaining the code below.",
       "error": null,
-      "latency_seconds": 6.252,
+      "latency_seconds": 6.224,
       "passed": true
     }
   ]
