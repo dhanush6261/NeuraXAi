@@ -43,6 +43,9 @@ from safety.policy import SafetyTier
 from tools.calculator import evaluate
 from tools.executor import ToolExecutor
 from tools.registry import Tool, ToolRegistry
+from tools.datetime_tool import current_date, current_time
+from tools.units import convert
+from core.router import route
 
 
 class _Request(Request):
@@ -79,6 +82,12 @@ _TOOLS.register(Tool(
     tier=SafetyTier.T0,
     handler=evaluate,
 ))
+for name, description, schema, handler in (
+    ("date", "Get the local date.", {"type":"object", "properties":{}, "additionalProperties":False}, current_date),
+    ("time", "Get the time locally or in a supported city.", {"type":"object", "properties":{"city":{"type":"string"}}, "additionalProperties":False}, current_time),
+    ("convert", "Convert supported units.", {"type":"object", "properties":{"value":{"type":"number"},"source":{"type":"string"},"target":{"type":"string"}}, "required":["value","source","target"], "additionalProperties":False}, convert),
+):
+    _TOOLS.register(Tool(name, description, schema, SafetyTier.T0, handler))
 _TOOL_EXECUTOR = ToolExecutor(_TOOLS)
 
 
@@ -323,6 +332,15 @@ def chat():
 
     if not user_msg:
         return jsonify(error="message must not be empty"), 400
+
+    routed = route(user_msg)
+    if routed:
+        tool_name, arguments = routed
+        result = _TOOL_EXECUTOR.execute(tool_name, arguments)
+        reply = str(result.output) if result.ok else f"Tool error: {result.error}"
+        if memory_on:
+            save_message("user", user_msg, session_id); save_message("assistant", reply, session_id)
+        return Response(reply, mimetype="text/plain")
 
     calculation = _calculator_expression(user_msg)
     if calculation is not None:
