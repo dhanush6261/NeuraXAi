@@ -7,7 +7,8 @@ off and memory storage points at a temporary folder, so a run never reads or
 writes your saved memory. Temperature is 0 so repeated runs are comparable.
 
     python -m eval.run --model phi3:mini
-    python -m eval.run --model qwen3.5:4b --baseline   # writes a committable baseline
+    python -m eval.run --model qwen3.5:4b --baseline
+    python -m eval.run --model qwen3.5:4b --routing --baseline
 """
 import argparse
 import json
@@ -43,14 +44,15 @@ def _ask(client, prompt):
     return text, None, latency
 
 
-def run(model, url=None, prompts=None):
+def run(model, url=None, prompts=None, routing=False):
     """Return one record per prompt; a failed prompt is recorded, not fatal."""
     import app as app_module
     from core import config, memory
 
     records = []
     with tempfile.TemporaryDirectory() as scratch, mock.patch.multiple(
-        config, MODEL=model, FALLBACK_MODEL=model, TEMPERATURE=0.0, **({"OLLAMA_URL": url.rstrip("/")} if url else {})
+        config, MODEL=model, FALLBACK_MODEL=model, TEMPERATURE=0.0, ROUTING_ENABLED=routing,
+        **({"OLLAMA_URL": url.rstrip("/")} if url else {})
     ), mock.patch.object(memory, "MEMORY_FILE", str(Path(scratch) / "memory.json")):
         client = app_module.app.test_client()
         for item in prompts or load_prompts():
@@ -87,13 +89,15 @@ def summarize(records):
     return summary
 
 
-def save(model, records, out_dir, baseline=False):
+def save(model, records, out_dir, baseline=False, routing=False):
     safe_model = re.sub(r"[^A-Za-z0-9._-]+", "-", model)
     out_dir.mkdir(parents=True, exist_ok=True)
-    name = f"baseline-{safe_model}.json" if baseline else f"{safe_model}-{datetime.now():%Y%m%d-%H%M%S}.json"
+    suffix = "-routing" if routing else ""
+    name = f"baseline-{safe_model}{suffix}.json" if baseline else f"{safe_model}{suffix}-{datetime.now():%Y%m%d-%H%M%S}.json"
     path = out_dir / name
     output = {
         "model": model,
+        "routing_enabled": routing,
         "created_at": datetime.now().isoformat(timespec="seconds"),
         "summary": summarize(records),
         "records": records,
@@ -113,13 +117,15 @@ def main(argv=None):
     parser.add_argument("--url", help="Ollama base URL (default: the app's configured URL)")
     parser.add_argument("--baseline", action="store_true",
                         help="save as eval/results/baseline-<model>.json, which git does not ignore")
+    parser.add_argument("--routing", action="store_true",
+                        help="enable Task 27 automatic routing for this run")
     parser.add_argument("--out", type=Path, default=ROOT / "results", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
-    records = run(args.model, args.url)
+    records = run(args.model, args.url, routing=args.routing)
     if args.baseline and not can_save_baseline(records):
         parser.error("refusing to save a baseline because one or more prompts had model errors")
-    path, summary = save(args.model, records, args.out, args.baseline)
+    path, summary = save(args.model, records, args.out, args.baseline, args.routing)
     width = max(len(name) for name in summary)
     for name, row in summary.items():
         print(f"{name:{width}}  pass {row['pass_rate']:6.1%}  median {row['median_latency']:6.2f}s"
