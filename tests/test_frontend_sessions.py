@@ -33,6 +33,7 @@ class FrontendSessionTests(unittest.TestCase):
         self.assertIn("setSessionNavigationEnabled(false);", self.script)
         self.assertIn("setSessionNavigationEnabled(true);", self.script)
         self.assertIn("if (isGenerating || isCreatingSession) return;", self.script)
+        self.assertGreaterEqual(self.script.count("isGenerating || isCreatingSession"), 3)
 
 
 if __name__ == "__main__":

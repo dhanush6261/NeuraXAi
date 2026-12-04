@@ -121,7 +121,7 @@ function renderSessions(sessions) {
     select.className = "session-select";
     select.textContent = session.title;
     select.classList.toggle("active", session.id === activeSessionId);
-    select.disabled = isGenerating;
+    select.disabled = isGenerating || isCreatingSession;
     select.addEventListener("click", () => activateSession(session.id));
 
     row.append(select);
@@ -132,7 +132,7 @@ function renderSessions(sessions) {
       remove.textContent = "×";
       remove.title = "Delete chat";
       remove.setAttribute("aria-label", `Delete ${session.title}`);
-      remove.disabled = isGenerating;
+      remove.disabled = isGenerating || isCreatingSession;
       remove.addEventListener("click", () => removeSession(session.id));
       row.append(remove);
     }

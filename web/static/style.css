@@ -437,6 +437,11 @@ body {
   color: #fff;
 }
 
+#session-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .search-input-wrap {
   position: relative;
 }
