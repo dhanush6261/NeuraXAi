@@ -76,6 +76,17 @@ class TestEvalRunner(unittest.TestCase):
             self.assertEqual(saved["model"], "qwen3.5:4b")
             self.assertEqual(saved["summary"]["overall"]["pass_rate"], 1.0)
 
+    def test_baseline_is_rejected_when_a_prompt_has_a_model_error(self):
+        records = [
+            {"category": "english", "passed": False, "error": "Ollama is not reachable", "latency_seconds": 0.5}
+        ]
+        self.assertFalse(eval_run.can_save_baseline(records))
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(eval_run, "run", return_value=records):
+            target = Path(out) / "results"
+            with self.assertRaises(SystemExit):
+                eval_run.main(["--model", "offline-model", "--baseline", "--out", str(target)])
+            self.assertFalse(target.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
