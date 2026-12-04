@@ -83,9 +83,12 @@ class TestChatShortcuts(unittest.TestCase):
 
     def test_roman_telugu_name_lookup_does_not_overwrite_saved_name(self):
         memory.save_user_name("Alex")
-        self.assertEqual(self.chat("naa peru enti"), "Alex")
-        self.assertEqual(memory.get_user_name(), "Alex")
-        self.llm.assert_not_called()
+        for prompt in ("naa peru", "naa peru enti"):
+            with self.subTest(prompt=prompt):
+                self.llm.reset_mock()
+                self.assertEqual(self.chat(prompt), "Alex")
+                self.assertEqual(memory.get_user_name(), "Alex")
+                self.llm.assert_not_called()
 
     def test_identity_does_not_read_saved_name(self):
         memory.save_user_name("Alex")

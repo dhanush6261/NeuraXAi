@@ -21,10 +21,13 @@
     <aside class="session-sidebar" aria-label="Chat sessions">
       <button id="new-chat-btn" type="button">+ New chat</button>
       <button id="memory-panel-btn" type="button">Memory</button>
-      <label class="session-search" for="session-search-input">
-        Search chats
-        <input id="session-search-input" type="search" placeholder="Search messages" />
-      </label>
+      <div class="session-search">
+        <label for="session-search-input">Search chats</label>
+        <div class="search-input-wrap">
+          <input id="session-search-input" type="search" placeholder="Search messages" />
+          <button id="clear-session-search" class="search-clear" type="button" aria-label="Clear search" title="Clear search" hidden>×</button>
+        </div>
+      </div>
       <div id="search-results" class="search-results" hidden></div>
       <div id="session-list" class="session-list"></div>
       <section id="memory-panel" class="memory-panel" hidden aria-label="Saved memory">
