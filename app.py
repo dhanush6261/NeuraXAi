@@ -38,6 +38,7 @@ from core.summary import maybe_summarize
 from engines.model_router import choose_model, first_token_with_fallback
 from engines.hardware import recommend_models, system_info
 from engines.metrics import model_stats, record_request
+from safety.audit import AuditLog
 
 
 class _Request(Request):
@@ -108,6 +109,12 @@ def health():
 def stats():
     """Return privacy-safe per-model request latency medians."""
     return jsonify(models=model_stats())
+
+
+@app.route("/audit")
+def audit():
+    """Show local tool-policy decisions; tools are added in the next task."""
+    return jsonify(records=AuditLog().read())
 
 
 @app.route("/sessions", methods=["GET", "POST"])
