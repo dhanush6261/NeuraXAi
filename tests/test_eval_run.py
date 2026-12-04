@@ -75,6 +75,25 @@ class TestEvalRunner(unittest.TestCase):
             saved = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(saved["model"], "qwen3.5:4b")
             self.assertEqual(saved["summary"]["overall"]["pass_rate"], 1.0)
+            self.assertFalse(saved["routing_enabled"])
+            path, _ = eval_run.save("qwen3.5:4b", records, Path(out), baseline=True, routing=True)
+            self.assertEqual(path.name, "baseline-qwen3.5-4b-routing.json")
+
+    def test_routing_flag_is_active_during_the_run(self):
+        seen = []
+
+        def fake_model(messages, **_kwargs):
+            seen.append(config.ROUTING_ENABLED)
+            return iter(["SQLite is a small database."])
+
+        selection = {"name": "qwen3.5:4b", "context_tokens": 4096, "options": {"num_ctx": 4096, "temperature": 0.0}}
+        with mock.patch.object(app_module, "list_models", return_value=[{"name": "qwen3.5:4b"}]), \
+                mock.patch.object(app_module, "resolve_model", return_value=selection), \
+                mock.patch.object(app_module, "ask_llm_stream", side_effect=fake_model):
+            records = eval_run.run("qwen3.5:4b", prompts=[PROMPTS[1]], routing=True)
+
+        self.assertTrue(records[0]["passed"])
+        self.assertEqual(seen, [True])
 
     def test_baseline_is_rejected_when_a_prompt_has_a_model_error(self):
         records = [
