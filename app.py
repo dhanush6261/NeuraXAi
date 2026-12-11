@@ -45,6 +45,9 @@ from tools.executor import ToolExecutor
 from tools.registry import Tool, ToolRegistry
 from tools.datetime_tool import current_date, current_time
 from tools.units import convert
+from tools.system_info import describe_system
+from tools.files import list_approved_data_files
+from tools.text_tools import count_text
 from core.router import route
 
 
@@ -86,8 +89,15 @@ for name, description, schema, handler in (
     ("date", "Get the local date.", {"type":"object", "properties":{}, "additionalProperties":False}, current_date),
     ("time", "Get the time locally or in a supported city.", {"type":"object", "properties":{"city":{"type":"string"}}, "additionalProperties":False}, current_time),
     ("convert", "Convert supported units.", {"type":"object", "properties":{"value":{"type":"number"},"source":{"type":"string"},"target":{"type":"string"}}, "required":["value","source","target"], "additionalProperties":False}, convert),
+    ("system_info", "Show local system RAM and CPU information.", {"type":"object", "properties":{}, "additionalProperties":False}, describe_system),
+    ("count_text", "Count words and lines in pasted text.", {"type":"object", "properties":{"text":{"type":"string"}}, "required":["text"], "additionalProperties":False}, count_text),
 ):
     _TOOLS.register(Tool(name, description, schema, SafetyTier.T0, handler))
+_TOOLS.register(Tool(
+    "list_files", "List files inside NeuraXAi's approved data folder.",
+    {"type":"object", "properties":{}, "additionalProperties":False}, SafetyTier.T0,
+    list_approved_data_files,
+))
 _TOOL_EXECUTOR = ToolExecutor(_TOOLS)
 
 
