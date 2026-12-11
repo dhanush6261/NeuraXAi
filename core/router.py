@@ -1,5 +1,16 @@
 """Conservative deterministic routing for read-only local tools."""
 import re
+import json
+
+TOOL_CALL_FORMAT = {"type":"object","properties":{"tool":{"type":"string"},"arguments":{"type":"object"}},"required":["tool","arguments"],"additionalProperties":False}
+
+def proposed_tool_call(raw, registry):
+    """Return one safe proposal or None; malformed model text never executes."""
+    try: proposal=json.loads(raw)
+    except (TypeError, json.JSONDecodeError): return None
+    if not isinstance(proposal,dict) or not isinstance(proposal.get("tool"),str) or not isinstance(proposal.get("arguments"),dict): return None
+    if registry.get(proposal["tool"]) is None: return None
+    return proposal["tool"], proposal["arguments"]
 def route(message):
     text = message.strip().lower().rstrip("?!.")
     if text in {"what is the date", "what is today's date", "today's date", "ఈరోజు తేదీ ఏమిటి"}: return ("date", {})

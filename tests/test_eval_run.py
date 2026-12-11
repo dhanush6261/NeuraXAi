@@ -106,6 +106,29 @@ class TestEvalRunner(unittest.TestCase):
                 eval_run.main(["--model", "offline-model", "--baseline", "--out", str(target)])
             self.assertFalse(target.exists())
 
+    def test_tool_selection_records_expected_registered_tool(self):
+        tool_prompts = [
+            {"prompt": "calculate 2+2", "tool": "calculator"},
+            {"prompt": "what time is it", "tool": "time"},
+        ]
+        replies = iter([
+            '{"tool":"calculator","arguments":{"expression":"2+2"}}',
+            '{"tool":"time","arguments":{}}',
+        ])
+        with mock.patch("core.llm.ask_llm", side_effect=lambda *args, **kwargs: next(replies)):
+            records = eval_run.run_tool_selection("test-model", prompts=tool_prompts)
+
+        self.assertEqual([record["selected_tool"] for record in records], ["calculator", "time"])
+        self.assertTrue(all(record["passed"] for record in records))
+
+    def test_tool_selection_result_is_labeled_and_saved(self):
+        records = [{"category": "tool_selection", "passed": True, "error": None, "latency_seconds": 0.2}]
+        with tempfile.TemporaryDirectory() as out:
+            path, _ = eval_run.save("model", records, Path(out), tool_selection=True)
+            self.assertRegex(path.name, r"^model-tools-\d{8}-\d{6}\.json$")
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            self.assertTrue(saved["tool_selection"])
+
 
 if __name__ == "__main__":
     unittest.main()

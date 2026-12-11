@@ -9,6 +9,7 @@ writes your saved memory. Temperature is 0 so repeated runs are comparable.
     python -m eval.run --model phi3:mini
     python -m eval.run --model qwen3.5:4b --baseline
     python -m eval.run --model qwen3.5:4b --routing --baseline
+    python -m eval.run --model qwen3.5:4b --tools
 """
 import argparse
 import json
@@ -25,10 +26,61 @@ from eval.checks import evaluate
 
 ROOT = Path(__file__).resolve().parent
 PROMPTS = ROOT / "prompts.jsonl"
+TOOL_PROMPTS = ROOT / "prompts_tools.jsonl"
 
 
 def load_prompts(path=PROMPTS):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def tool_selection_messages(prompt, definitions):
+    """Create the small, constrained prompt used to score tool selection."""
+    return [
+        {
+            "role": "system",
+            "content": (
+                "Choose the one local tool that best answers the user. Return only "
+                "a JSON object with tool and arguments. Available tools: "
+                + json.dumps(definitions, ensure_ascii=False)
+            ),
+        },
+        {"role": "user", "content": prompt},
+    ]
+
+
+def run_tool_selection(model, url=None, prompts=None):
+    """Record whether a model selects the expected registered local tool."""
+    import app as app_module
+    from core import config
+    from core.llm import ask_llm
+    from core.router import TOOL_CALL_FORMAT, proposed_tool_call
+
+    records = []
+    with mock.patch.multiple(
+        config, MODEL=model, FALLBACK_MODEL=model, TEMPERATURE=0.0,
+        **({"OLLAMA_URL": url.rstrip("/")} if url else {})
+    ):
+        for item in prompts or load_prompts(TOOL_PROMPTS):
+            started = time.perf_counter()
+            try:
+                raw = ask_llm(
+                    tool_selection_messages(item["prompt"], app_module._TOOLS.definitions()),
+                    response_format=TOOL_CALL_FORMAT,
+                    model=model,
+                )
+                proposal = proposed_tool_call(raw, app_module._TOOLS)
+                selected, error = (proposal[0] if proposal else None), None
+            except Exception as err:
+                selected, error = None, str(err)
+            records.append({
+                **item,
+                "category": "tool_selection",
+                "selected_tool": selected,
+                "error": error,
+                "latency_seconds": round(time.perf_counter() - started, 3),
+                "passed": error is None and selected == item["tool"],
+            })
+    return records
 
 
 def _ask(client, prompt):
@@ -89,15 +141,16 @@ def summarize(records):
     return summary
 
 
-def save(model, records, out_dir, baseline=False, routing=False):
+def save(model, records, out_dir, baseline=False, routing=False, tool_selection=False):
     safe_model = re.sub(r"[^A-Za-z0-9._-]+", "-", model)
     out_dir.mkdir(parents=True, exist_ok=True)
-    suffix = "-routing" if routing else ""
+    suffix = "-tools" if tool_selection else ("-routing" if routing else "")
     name = f"baseline-{safe_model}{suffix}.json" if baseline else f"{safe_model}{suffix}-{datetime.now():%Y%m%d-%H%M%S}.json"
     path = out_dir / name
     output = {
         "model": model,
         "routing_enabled": routing,
+        "tool_selection": tool_selection,
         "created_at": datetime.now().isoformat(timespec="seconds"),
         "summary": summarize(records),
         "records": records,
@@ -119,13 +172,15 @@ def main(argv=None):
                         help="save as eval/results/baseline-<model>.json, which git does not ignore")
     parser.add_argument("--routing", action="store_true",
                         help="enable Task 27 automatic routing for this run")
+    parser.add_argument("--tools", action="store_true",
+                        help="record model tool-selection accuracy using eval/prompts_tools.jsonl")
     parser.add_argument("--out", type=Path, default=ROOT / "results", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
-    records = run(args.model, args.url, routing=args.routing)
+    records = run_tool_selection(args.model, args.url) if args.tools else run(args.model, args.url, routing=args.routing)
     if args.baseline and not can_save_baseline(records):
         parser.error("refusing to save a baseline because one or more prompts had model errors")
-    path, summary = save(args.model, records, args.out, args.baseline, args.routing)
+    path, summary = save(args.model, records, args.out, args.baseline, args.routing, args.tools)
     width = max(len(name) for name in summary)
     for name, row in summary.items():
         print(f"{name:{width}}  pass {row['pass_rate']:6.1%}  median {row['median_latency']:6.2f}s"
