@@ -230,7 +230,7 @@ def uploads():
 def upload():
     file = request.files.get("file")
     if file is None or not file.filename:
-        return jsonify(error="choose a .csv or .txt file"), 400
+        return jsonify(error="choose a supported document"), 400
     try:
         name = save_upload(file.filename, file.read(config.MAX_UPLOAD_BYTES + 1))
     except ValueError as error:
