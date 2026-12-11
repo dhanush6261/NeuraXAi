@@ -10,7 +10,7 @@ class FrontendUploadContractTests(unittest.TestCase):
         page = (root / "web" / "templates" / "index.html").read_text(encoding="utf-8")
         script = (root / "web" / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn('id="upload-input"', page)
-        self.assertIn('accept=".csv,.txt,text/plain,text/csv"', page)
+        self.assertIn('accept=".csv,.txt,.pdf,.xlsx,.docx,', page)
         self.assertIn('fetch("/upload", { method: "POST", body: form })', script)
         self.assertIn('method: "DELETE"', script)
         self.assertIn('upload: selectedUpload', script)

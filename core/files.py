@@ -5,10 +5,10 @@ from pathlib import Path
 
 from core import config
 from safety.paths import UnsafePath, allowed_path
-from tools.extractors import cap_text
+from tools.extractors import cap_text, extract_document
 
 
-ALLOWED_UPLOAD_SUFFIXES = {".csv", ".txt"}
+ALLOWED_UPLOAD_SUFFIXES = {".csv", ".txt", ".pdf", ".xlsx", ".docx"}
 
 
 def uploads_dir():
@@ -25,7 +25,7 @@ def sanitize_upload_name(filename):
         raise ValueError("filename must not contain parent traversal")
     cleaned = re.sub(r"[^A-Za-z0-9._ -]", "_", filename).strip(" .")
     if not cleaned or Path(cleaned).suffix.lower() not in ALLOWED_UPLOAD_SUFFIXES:
-        raise ValueError("only .csv and .txt files are allowed")
+        raise ValueError("only .csv, .txt, .pdf, .xlsx and .docx files are allowed")
     return cleaned
 
 
@@ -43,10 +43,11 @@ def save_upload(filename, content):
     if len(content) > config.MAX_UPLOAD_BYTES:
         raise ValueError(f"file must not exceed {config.MAX_UPLOAD_BYTES} bytes")
     path = upload_path(filename)
-    try:
-        content.decode("utf-8-sig")
-    except UnicodeDecodeError as error:
-        raise ValueError("file must be valid UTF-8 text") from error
+    if path.suffix.lower() in {".csv", ".txt"}:
+        try:
+            content.decode("utf-8-sig")
+        except UnicodeDecodeError as error:
+            raise ValueError("file must be valid UTF-8 text") from error
     path.write_bytes(content)
     return path.name
 
@@ -71,8 +72,11 @@ def extract_upload(filename, max_tokens):
         raise ValueError("uploaded file not found")
     if path.stat().st_size > config.MAX_UPLOAD_BYTES:
         raise ValueError("uploaded file exceeds the allowed size")
-    try:
-        text = path.read_text(encoding="utf-8-sig")
-    except UnicodeDecodeError as error:
-        raise ValueError("file must be valid UTF-8 text") from error
+    if path.suffix.lower() in {".csv", ".txt"}:
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError as error:
+            raise ValueError("file must be valid UTF-8 text") from error
+    else:
+        text = extract_document(path)
     return cap_text(text, max_tokens)

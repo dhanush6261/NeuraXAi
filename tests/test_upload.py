@@ -37,7 +37,7 @@ class UploadTests(unittest.TestCase):
         self.assertEqual(self.client.get("/uploads").get_json(), {"uploads": []})
 
     def test_rejects_unapproved_types_and_paths(self):
-        for name in ("notes.pdf", "../notes.txt"):
+        for name in ("notes.exe", "../notes.txt"):
             with self.subTest(name=name):
                 response = self.upload(name, b"text")
                 self.assertEqual(response.status_code, 400)
