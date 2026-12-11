@@ -61,6 +61,11 @@
       </select>
     </label>
     <div id="model-system" class="model-system" aria-live="polite" hidden></div>
+    <label class="upload-control" for="upload-input">
+      Upload CSV/TXT
+      <input id="upload-input" type="file" accept=".csv,.txt,text/plain,text/csv" hidden />
+    </label>
+    <div id="upload-status" class="upload-status" aria-live="polite"></div>
 
     <!-- Multiline textarea -->
     <textarea

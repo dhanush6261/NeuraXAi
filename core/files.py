@@ -1,0 +1,78 @@
+"""Private upload storage and text extraction for Task 33."""
+
+import re
+from pathlib import Path
+
+from core import config
+from safety.paths import UnsafePath, allowed_path
+from tools.extractors import cap_text
+
+
+ALLOWED_UPLOAD_SUFFIXES = {".csv", ".txt"}
+
+
+def uploads_dir():
+    folder = Path(config.DATA_DIR) / "uploads"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def sanitize_upload_name(filename):
+    """Reject paths, then return a conservative display/storage filename."""
+    if not isinstance(filename, str) or not filename or "/" in filename or "\\" in filename:
+        raise ValueError("filename must not contain a path")
+    if filename in {".", ".."} or ".." in Path(filename).parts:
+        raise ValueError("filename must not contain parent traversal")
+    cleaned = re.sub(r"[^A-Za-z0-9._ -]", "_", filename).strip(" .")
+    if not cleaned or Path(cleaned).suffix.lower() not in ALLOWED_UPLOAD_SUFFIXES:
+        raise ValueError("only .csv and .txt files are allowed")
+    return cleaned
+
+
+def upload_path(filename):
+    name = sanitize_upload_name(filename)
+    try:
+        return allowed_path(uploads_dir() / name, [uploads_dir()])
+    except UnsafePath as error:
+        raise ValueError(str(error)) from error
+
+
+def save_upload(filename, content):
+    if not isinstance(content, bytes) or not content:
+        raise ValueError("file must not be empty")
+    if len(content) > config.MAX_UPLOAD_BYTES:
+        raise ValueError(f"file must not exceed {config.MAX_UPLOAD_BYTES} bytes")
+    path = upload_path(filename)
+    try:
+        content.decode("utf-8-sig")
+    except UnicodeDecodeError as error:
+        raise ValueError("file must be valid UTF-8 text") from error
+    path.write_bytes(content)
+    return path.name
+
+
+def list_uploads():
+    folder = uploads_dir()
+    return [item.name for item in sorted(folder.iterdir(), key=lambda item: item.name.lower())
+            if item.is_file() and not item.is_symlink() and item.suffix.lower() in ALLOWED_UPLOAD_SUFFIXES]
+
+
+def delete_upload(filename):
+    path = upload_path(filename)
+    if not path.is_file() or path.is_symlink():
+        return False
+    path.unlink()
+    return True
+
+
+def extract_upload(filename, max_tokens):
+    path = upload_path(filename)
+    if not path.is_file() or path.is_symlink():
+        raise ValueError("uploaded file not found")
+    if path.stat().st_size > config.MAX_UPLOAD_BYTES:
+        raise ValueError("uploaded file exceeds the allowed size")
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as error:
+        raise ValueError("file must be valid UTF-8 text") from error
+    return cap_text(text, max_tokens)
