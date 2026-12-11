@@ -52,9 +52,12 @@ def ask_llm_stream(messages, *, model=None, options=None):
     return StreamWithMetrics(engine.chat_stream(messages, options=options, metrics=metrics), metrics)
 
 
-def ask_llm(messages, response_format=None):
+def ask_llm(messages, response_format=None, *, model=None, options=None):
     """Return one complete reply for summaries and structured internal work."""
-    return _ENGINE.chat(messages, response_format=response_format)
+    engine = _ENGINE if model is None else _ENGINE.for_model(model)
+    if options is None:
+        return engine.chat(messages, response_format=response_format)
+    return engine.chat(messages, response_format=response_format, options=options)
 
 
 def list_models():

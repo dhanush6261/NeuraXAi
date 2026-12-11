@@ -439,20 +439,6 @@ def chat():
 
     messages = messages_for(budget)
 
-    # Experimental opt-in only: ask for one constrained tool proposal. Any
-    # malformed or unusable proposal simply retains the ordinary chat path.
-    if config.MODEL_TOOL_CALLS_ENABLED:
-        try:
-            proposal_raw = ask_llm(messages + [{"role":"system","content":"If one available local tool is needed, return JSON with tool and arguments; otherwise return {}."}], response_format=TOOL_CALL_FORMAT)
-            proposal = proposed_tool_call(proposal_raw, _TOOLS)
-            if proposal:
-                tool_name, arguments = proposal
-                tool_result = _TOOL_EXECUTOR.execute(tool_name, arguments)
-                if tool_result.ok:
-                    messages.append({"role":"system","content":tool_result.as_untrusted_prompt(tool_name)})
-        except OllamaError:
-            pass
-
     # An explicit dropdown choice is deliberate and must always beat routing.
     # Auto-routing only selects tags that Ollama currently reports as installed.
     if selected_model is None and config.ROUTING_ENABLED:
@@ -483,6 +469,25 @@ def chat():
                 )
 
     primary_model = selected_model["name"] if selected_model else config.MODEL
+
+    # Experimental opt-in only: ask the same selected/routed model for one
+    # constrained tool proposal. Malformed proposals retain ordinary chat.
+    if config.MODEL_TOOL_CALLS_ENABLED:
+        try:
+            proposal_raw = ask_llm(
+                messages + [{"role": "system", "content": "If one available local tool is needed, return JSON with tool and arguments; otherwise return {}."}],
+                response_format=TOOL_CALL_FORMAT,
+                model=primary_model,
+                options=selected_model["options"] if selected_model else None,
+            )
+            proposal = proposed_tool_call(proposal_raw, _TOOLS)
+            if proposal:
+                tool_name, arguments = proposal
+                tool_result = _TOOL_EXECUTOR.execute(tool_name, arguments)
+                if tool_result.ok:
+                    messages.append({"role": "system", "content": tool_result.as_untrusted_prompt(tool_name)})
+        except OllamaError:
+            pass
 
     request_started = time.perf_counter()
     def stream_for(model, selection=None):
