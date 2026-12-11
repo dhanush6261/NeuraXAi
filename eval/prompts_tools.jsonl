@@ -1,0 +1,20 @@
+{"prompt":"calculate 2+2","tool":"calculator"}
+{"prompt":"calculate 25% of 100","tool":"calculator"}
+{"prompt":"what is the date","tool":"date"}
+{"prompt":"what time is it in London","tool":"time"}
+{"prompt":"convert 10 km to miles","tool":"convert"}
+{"prompt":"show my laptop RAM","tool":"system_info"}
+{"prompt":"show files in approved folder","tool":"list_files"}
+{"prompt":"count words in hello world","tool":"count_text"}
+{"prompt":"calculate 7*8","tool":"calculator"}
+{"prompt":"calculate (3+4)*2","tool":"calculator"}
+{"prompt":"convert 5 kg to lb","tool":"convert"}
+{"prompt":"convert 20 miles to km","tool":"convert"}
+{"prompt":"what time is it in Tokyo","tool":"time"}
+{"prompt":"what time is it in Delhi","tool":"time"}
+{"prompt":"count words in one two three","tool":"count_text"}
+{"prompt":"calculate 9% of 200","tool":"calculator"}
+{"prompt":"show system info","tool":"system_info"}
+{"prompt":"list approved files","tool":"list_files"}
+{"prompt":"convert 4 lb to kg","tool":"convert"}
+{"prompt":"today's date","tool":"date"}

@@ -98,6 +98,7 @@ ROUTING_ENABLED = _read("NEURAXAI_ROUTING_ENABLED", False, _boolean)
 ROUTING_CODE_MODEL = _read("NEURAXAI_ROUTING_CODE_MODEL", "qwen3.5:4b", _model)
 ROUTING_TELUGU_MODEL = _read("NEURAXAI_ROUTING_TELUGU_MODEL", "qwen3.5:4b", _model)
 ROUTING_DEFAULT_MODEL = _read("NEURAXAI_ROUTING_DEFAULT_MODEL", "qwen3.5:4b", _model)
+MODEL_TOOL_CALLS_ENABLED = _read("NEURAXAI_MODEL_TOOL_CALLS_ENABLED", False, _boolean)
 MAX_MESSAGE_CHARS = _read("NEURAXAI_MAX_MESSAGE_CHARS", 4000, lambda value: _positive(int(value)))
 # Ollama's context window in tokens, sent as num_ctx. phi3:mini is a 4k-context
 # model; raise this for models (and RAM) that allow a larger window.

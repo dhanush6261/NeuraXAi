@@ -48,7 +48,7 @@ from tools.units import convert
 from tools.system_info import describe_system
 from tools.files import list_approved_data_files
 from tools.text_tools import count_text
-from core.router import route
+from core.router import TOOL_CALL_FORMAT, proposed_tool_call, route
 
 
 class _Request(Request):
@@ -438,6 +438,20 @@ def chat():
         )
 
     messages = messages_for(budget)
+
+    # Experimental opt-in only: ask for one constrained tool proposal. Any
+    # malformed or unusable proposal simply retains the ordinary chat path.
+    if config.MODEL_TOOL_CALLS_ENABLED:
+        try:
+            proposal_raw = ask_llm(messages + [{"role":"system","content":"If one available local tool is needed, return JSON with tool and arguments; otherwise return {}."}], response_format=TOOL_CALL_FORMAT)
+            proposal = proposed_tool_call(proposal_raw, _TOOLS)
+            if proposal:
+                tool_name, arguments = proposal
+                tool_result = _TOOL_EXECUTOR.execute(tool_name, arguments)
+                if tool_result.ok:
+                    messages.append({"role":"system","content":tool_result.as_untrusted_prompt(tool_name)})
+        except OllamaError:
+            pass
 
     # An explicit dropdown choice is deliberate and must always beat routing.
     # Auto-routing only selects tags that Ollama currently reports as installed.
