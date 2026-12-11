@@ -119,5 +119,13 @@ CONTEXT_CHARS = CONTEXT_TOKENS
 MAX_IMPORT_BYTES = _read(
     "NEURAXAI_MAX_IMPORT_BYTES", 50 * 1024 * 1024, lambda value: _positive(int(value))
 )
+MAX_UPLOAD_BYTES = _read(
+    "NEURAXAI_MAX_UPLOAD_BYTES", 1024 * 1024, lambda value: _positive(int(value))
+)
+# Uploaded documents consume only part of the model context so the system
+# rules, the user's request, and a useful reply always remain available.
+MAX_UPLOAD_TEXT_TOKENS = _read(
+    "NEURAXAI_MAX_UPLOAD_TEXT_TOKENS", 1024, lambda value: _positive(int(value))
+)
 DEBUG = _read("NEURAXAI_DEBUG", False, _boolean)
 DATA_DIR = _read("NEURAXAI_DATA_DIR", str(_PROJECT_ROOT / "data"), _data_dir)

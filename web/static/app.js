@@ -19,6 +19,42 @@ const clearMemoryButton = document.getElementById("clear-memory-btn");
 const searchInput = document.getElementById("session-search-input");
 const clearSearchButton = document.getElementById("clear-session-search");
 const searchResults = document.getElementById("search-results");
+const uploadInput = document.getElementById("upload-input");
+const uploadStatus = document.getElementById("upload-status");
+let selectedUpload = null;
+
+function renderUploadStatus(message = "") {
+  uploadStatus.replaceChildren();
+  if (!selectedUpload) { uploadStatus.textContent = message; return; }
+  uploadStatus.append(`File: ${selectedUpload} `);
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.textContent = "Remove";
+  remove.addEventListener("click", async () => {
+    try {
+      await requestJSON(`/uploads/${encodeURIComponent(selectedUpload)}`, { method: "DELETE" });
+      selectedUpload = null;
+      uploadInput.value = "";
+      renderUploadStatus("File removed.");
+    } catch (error) { renderUploadStatus(error.message || "Could not remove file."); }
+  });
+  uploadStatus.append(remove);
+}
+
+uploadInput.addEventListener("change", async () => {
+  const [file] = uploadInput.files;
+  if (!file) return;
+  const form = new FormData();
+  form.append("file", file);
+  renderUploadStatus("Uploading…");
+  try {
+    const response = await fetch("/upload", { method: "POST", body: form });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || "Could not upload file.");
+    selectedUpload = body.name;
+    renderUploadStatus();
+  } catch (error) { selectedUpload = null; renderUploadStatus(error.message || "Could not upload file."); }
+});
 
 try {
   memoryToggle.checked = localStorage.getItem(memoryKey) !== "false";
@@ -487,7 +523,8 @@ async function sendMessage() {
         // Until the model list loads (or if it can't), let the server use its default model.
         ...(!modelSelect.disabled && modelSelect.value ? { model: modelSelect.value } : {}),
         // Before sessions load, let the server use its default chat.
-        ...(activeSessionId === null ? {} : { session_id: activeSessionId })
+        ...(activeSessionId === null ? {} : { session_id: activeSessionId }),
+        ...(selectedUpload ? { upload: selectedUpload } : {})
       }),
       signal: myController.signal
     });

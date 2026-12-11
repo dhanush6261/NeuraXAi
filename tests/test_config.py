@@ -16,6 +16,8 @@ DEFAULTS = {
     "READ_TIMEOUT": 120.0,
     "TEMPERATURE": 0.7,
     "MAX_MESSAGE_CHARS": 4000,
+    "MAX_UPLOAD_BYTES": 1024 * 1024,
+    "MAX_UPLOAD_TEXT_TOKENS": 1024,
     "DEBUG": False,
     "DATA_DIR": str(PROJECT_ROOT / "data"),
 }
@@ -43,6 +45,8 @@ class TestEnvironmentConfig(unittest.TestCase):
                 READ_TIMEOUT="45",
                 TEMPERATURE="0",
                 MAX_MESSAGE_CHARS="2000",
+                MAX_UPLOAD_BYTES="1234",
+                MAX_UPLOAD_TEXT_TOKENS="321",
                 DEBUG="true",
                 DATA_DIR=directory,
             )
@@ -52,6 +56,8 @@ class TestEnvironmentConfig(unittest.TestCase):
             self.assertEqual(settings.READ_TIMEOUT, 45.0)
             self.assertEqual(settings.TEMPERATURE, 0.0)
             self.assertEqual(settings.MAX_MESSAGE_CHARS, 2000)
+            self.assertEqual(settings.MAX_UPLOAD_BYTES, 1234)
+            self.assertEqual(settings.MAX_UPLOAD_TEXT_TOKENS, 321)
             self.assertIs(settings.DEBUG, True)
             self.assertEqual(settings.DATA_DIR, directory)
 
@@ -63,6 +69,8 @@ class TestEnvironmentConfig(unittest.TestCase):
             "READ_TIMEOUT": ("abc", "-1", "nan"),
             "TEMPERATURE": ("abc", "-1", "5", "nan"),
             "MAX_MESSAGE_CHARS": ("abc", "-1", "2.5"),
+            "MAX_UPLOAD_BYTES": ("abc", "-1", "2.5"),
+            "MAX_UPLOAD_TEXT_TOKENS": ("abc", "-1", "2.5"),
             "DEBUG": ("maybe",),
             "DATA_DIR": ("",),
         }
