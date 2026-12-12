@@ -71,12 +71,18 @@ async function cleanSpreadsheet() {
     link.textContent = `Download ${result.filename}`;
     link.download = result.filename;
     const report = result.report;
+    await createNewSession();
     pdfTableStatus.textContent = "";
     const message = addMessage(
       `Cleaning complete. ${report.empty_rows_removed} blank and ${report.duplicate_rows_removed} duplicate rows removed.`,
       "ai"
     );
     message.append(document.createElement("br"), link);
+    if (result.filename.toLowerCase().endsWith(".csv")) {
+      const hint = document.createElement("p");
+      hint.textContent = "Open the downloaded CSV with Excel, WPS Spreadsheet, or Notepad.";
+      message.append(hint);
+    }
     scrollBottom(true);
   } catch (error) {
     pdfTableStatus.textContent = error.message || "Could not clean spreadsheet.";
