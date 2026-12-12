@@ -336,6 +336,12 @@ def clean():
         AuditLog().write(tool="clean_file", arguments={"upload": filename}, outcome="error")
         return jsonify(error=str(error)), 400
     AuditLog().write(tool="clean_file", arguments={"upload": filename}, outcome="success")
+    if data.get("create_chat") is True:
+        session = create_session()
+        content = json.dumps({"filename": destination.name, "report": report})
+        if data.get("memory") is True:
+            save_message("assistant", "[cleaned-file]" + content, session["id"])
+        return jsonify(filename=destination.name, report=report, session_id=session["id"])
     return jsonify(filename=destination.name, report=report)
 
 

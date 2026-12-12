@@ -59,31 +59,19 @@ function renderUploadStatus(message = "") {
 
 async function cleanSpreadsheet() {
   if (!selectedUpload) return;
+  const saveResult = memoryToggle.checked;
   pdfTableStatus.textContent = "Cleaning spreadsheet…";
   try {
     const result = await requestJSON("/clean", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ upload: selectedUpload })
+      body: JSON.stringify({ upload: selectedUpload, create_chat: true, memory: saveResult })
     });
-    const link = document.createElement("a");
-    link.href = `/outputs/${encodeURIComponent(result.filename)}`;
-    link.textContent = `Download ${result.filename}`;
-    link.download = result.filename;
-    const report = result.report;
-    await createNewSession();
     pdfTableStatus.textContent = "";
-    const message = addMessage(
-      `Cleaning complete. ${report.empty_rows_removed} blank and ${report.duplicate_rows_removed} duplicate rows removed.`,
-      "ai"
-    );
-    message.append(document.createElement("br"), link);
-    if (result.filename.toLowerCase().endsWith(".csv")) {
-      const hint = document.createElement("p");
-      hint.textContent = "Open the downloaded CSV with Excel, WPS Spreadsheet, or Notepad.";
-      message.append(hint);
+    await activateSession(result.session_id);
+    if (!saveResult) {
+      addMessage("[cleaned-file]" + JSON.stringify(result), "ai");
     }
-    scrollBottom(true);
   } catch (error) {
     pdfTableStatus.textContent = error.message || "Could not clean spreadsheet.";
   }
@@ -561,7 +549,25 @@ function addMessage(text, cls) {
   const div = document.createElement("div");
   div.className = "message " + cls;
 
-  if (cls === "ai") {
+  if (cls === "ai" && text.startsWith("[cleaned-file]")) {
+    try {
+      const result = JSON.parse(text.slice("[cleaned-file]".length));
+      if (typeof result.filename !== "string" || !result.report) throw new Error("Invalid result");
+      div.textContent = `Cleaning complete. ${result.report.empty_rows_removed} blank and ${result.report.duplicate_rows_removed} duplicate rows removed.`;
+      const link = document.createElement("a");
+      link.href = `/outputs/${encodeURIComponent(result.filename)}`;
+      link.textContent = `Download ${result.filename}`;
+      link.download = result.filename;
+      div.append(document.createElement("br"), link);
+      if (result.filename.toLowerCase().endsWith(".csv")) {
+        const hint = document.createElement("p");
+        hint.textContent = "Open the downloaded CSV with Excel, WPS Spreadsheet, or Notepad.";
+        div.append(hint);
+      }
+    } catch {
+      div.textContent = "Could not display the cleaning result.";
+    }
+  } else if (cls === "ai") {
     renderReply(div, text);
   } else {
     div.textContent = text;

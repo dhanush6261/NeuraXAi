@@ -56,6 +56,17 @@ class CleaningTests(unittest.TestCase):
         download.close()
         self.assertEqual((Path(config.DATA_DIR) / "uploads" / "items.csv").read_bytes(), original)
 
+    def test_cleaning_result_is_saved_in_its_own_session(self):
+        save_upload("items.csv", b"x\n1\n1\n")
+        response = self.client.post("/clean", json={"upload": "items.csv", "create_chat": True, "memory": True})
+        self.assertEqual(response.status_code, 200)
+        session_id = response.get_json()["session_id"]
+        messages = self.client.get(f"/sessions/{session_id}/messages").get_json()["messages"]
+        self.assertEqual(len(messages), 1)
+        self.assertIn("items-cleaned.csv", messages[0]["content"])
+        self.assertIn('"duplicate_rows_removed": 1', messages[0]["content"])
+        self.assertEqual(self.client.get(f"/sessions/{session_id}/messages").get_json()["messages"], messages)
+
 
 if __name__ == "__main__":
     unittest.main()
