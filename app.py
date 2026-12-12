@@ -1,5 +1,6 @@
 
 import json
+import re
 import time
 import uuid
 
@@ -332,14 +333,16 @@ def clean():
         return jsonify(error="uploaded file not found"), 404
     try:
         unique = f"-{uuid.uuid4().hex}" if data.get("create_chat") is True else ""
-        destination = output_path(f"{source.stem}-cleaned{unique}{source.suffix.lower()}")
+        stem = re.sub(r"(?:-cleaned-[0-9a-f]{32})+$", "", source.stem, flags=re.IGNORECASE)
+        stem = stem[:80] or "file"
+        destination = output_path(f"{stem}-cleaned{unique}{source.suffix.lower()}")
         report = clean_file(source, destination, columns)
     except (OSError, ValueError) as error:
         AuditLog().write(tool="clean_file", arguments={"upload": filename}, outcome="error")
         return jsonify(error=str(error)), 400
     AuditLog().write(tool="clean_file", arguments={"upload": filename}, outcome="success")
     if data.get("create_chat") is True:
-        session = create_session()
+        session = create_session(f"Cleaned: {stem}{source.suffix.lower()}")
         content = json.dumps({"filename": destination.name, "report": report})
         if data.get("memory") is True:
             save_message("assistant", "[cleaned-file]" + content, session["id"])

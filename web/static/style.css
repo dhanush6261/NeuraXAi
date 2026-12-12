@@ -506,6 +506,7 @@ body {
 #model-select { max-width: 180px; padding: 6px; border: 1px solid #555; border-radius: 6px; background: #343541; color: #fff; }
 .upload-control { align-self: center; padding: 6px 9px; border: 1px solid #666; border-radius: 6px; cursor: pointer; font-size: 13px; white-space: nowrap; }
 .upload-status { align-self: center; font-size: 12px; max-width: 190px; overflow-wrap: anywhere; }
+.upload-filename { display: block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .upload-status button { margin-left: 5px; padding: 2px 5px; }
 
 .model-system { align-self: center; color: #c5c6ce; font-size: 12px; white-space: nowrap; }

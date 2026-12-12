@@ -91,10 +91,11 @@ def list_sessions():
     return [{"id": session_id, "title": title} for session_id, title in rows]
 
 
-def create_session():
+def create_session(title="New chat"):
+    title = " ".join(title.split())[:SESSION_TITLE_LIMIT] or "New chat"
     with _WRITE_LOCK, closing(db.connect(db_path(), MEMORY_FILE)) as conn:
-        cursor = conn.execute("INSERT INTO sessions (title) VALUES ('New chat')")
-    return {"id": cursor.lastrowid, "title": "New chat"}
+        cursor = conn.execute("INSERT INTO sessions (title) VALUES (?)", (title,))
+    return {"id": cursor.lastrowid, "title": title}
 
 
 def session_exists(session_id: int) -> bool:

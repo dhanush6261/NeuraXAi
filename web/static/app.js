@@ -28,7 +28,11 @@ function renderUploadStatus(message = "") {
   uploadStatus.replaceChildren();
   pdfTableStatus.replaceChildren();
   if (!selectedUpload) { uploadStatus.textContent = message; return; }
-  uploadStatus.append(`File: ${selectedUpload} `);
+  const filenameLabel = document.createElement("span");
+  filenameLabel.className = "upload-filename";
+  filenameLabel.textContent = `File: ${selectedUpload}`;
+  filenameLabel.title = selectedUpload;
+  uploadStatus.append(filenameLabel);
   const remove = document.createElement("button");
   remove.type = "button";
   remove.textContent = "Remove";
@@ -556,7 +560,7 @@ function addMessage(text, cls) {
       div.textContent = `Cleaning complete. ${result.report.empty_rows_removed} blank and ${result.report.duplicate_rows_removed} duplicate rows removed.`;
       const link = document.createElement("a");
       link.href = `/outputs/${encodeURIComponent(result.filename)}`;
-      link.textContent = `Download ${result.filename}`;
+      link.textContent = "Download cleaned file";
       link.download = result.filename;
       div.append(document.createElement("br"), link);
       if (result.filename.toLowerCase().endsWith(".csv")) {
