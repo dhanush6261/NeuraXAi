@@ -48,6 +48,33 @@ function renderUploadStatus(message = "") {
     convert.addEventListener("click", convertPdfTables);
     uploadStatus.append(convert);
   }
+  if (/\.(csv|xlsx)$/i.test(selectedUpload)) {
+    const clean = document.createElement("button");
+    clean.type = "button";
+    clean.textContent = "Remove blank and duplicate rows";
+    clean.addEventListener("click", cleanSpreadsheet);
+    uploadStatus.append(clean);
+  }
+}
+
+async function cleanSpreadsheet() {
+  if (!selectedUpload) return;
+  pdfTableStatus.textContent = "Cleaning spreadsheet…";
+  try {
+    const result = await requestJSON("/clean", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ upload: selectedUpload })
+    });
+    const link = document.createElement("a");
+    link.href = `/outputs/${encodeURIComponent(result.filename)}`;
+    link.textContent = `Download ${result.filename}`;
+    link.download = result.filename;
+    const report = result.report;
+    pdfTableStatus.replaceChildren(link, ` (${report.empty_rows_removed} blank and ${report.duplicate_rows_removed} duplicate rows removed)`);
+  } catch (error) {
+    pdfTableStatus.textContent = error.message || "Could not clean spreadsheet.";
+  }
 }
 
 async function convertPdfTables() {

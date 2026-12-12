@@ -9,7 +9,7 @@ from tools.extractors import cap_text, extract_document
 
 
 ALLOWED_UPLOAD_SUFFIXES = {".csv", ".txt", ".pdf", ".xlsx", ".docx"}
-ALLOWED_OUTPUT_SUFFIXES = {".xlsx"}
+ALLOWED_OUTPUT_SUFFIXES = {".csv", ".xlsx"}
 
 
 def uploads_dir():
@@ -53,7 +53,7 @@ def sanitize_output_name(filename):
         raise ValueError("filename must not contain parent traversal")
     cleaned = re.sub(r"[^A-Za-z0-9._ -]", "_", filename).strip(" .")
     if not cleaned or Path(cleaned).suffix.lower() not in ALLOWED_OUTPUT_SUFFIXES:
-        raise ValueError("only generated .xlsx files are available")
+        raise ValueError("only generated .csv and .xlsx files are available")
     return cleaned
 
 
