@@ -59,6 +59,7 @@ from tools.units import convert
 from tools.system_info import describe_system
 from tools.files import list_approved_data_files
 from tools.pdf_tables import extract_pdf_tables, write_tables_xlsx
+from tools.cleaning import clean_file
 from tools.text_tools import count_text
 from core.router import TOOL_CALL_FORMAT, proposed_tool_call, route
 
@@ -311,6 +312,31 @@ def output(filename):
     if not path.is_file() or path.is_symlink():
         return jsonify(error="generated file not found"), 404
     return send_file(path, as_attachment=True, download_name=path.name)
+
+
+@app.route("/clean", methods=["POST"])
+def clean():
+    data = request.get_json(silent=True)
+    filename = data.get("upload") if isinstance(data, dict) else None
+    columns = data.get("columns") if isinstance(data, dict) else None
+    if not isinstance(filename, str):
+        return jsonify(error="upload must name a CSV or XLSX file"), 400
+    try:
+        source = upload_path(filename)
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+    if source.suffix.lower() not in {".csv", ".xlsx"}:
+        return jsonify(error="choose a CSV or XLSX upload to clean"), 400
+    if not source.is_file() or source.is_symlink():
+        return jsonify(error="uploaded file not found"), 404
+    try:
+        destination = output_path(f"{source.stem}-cleaned{source.suffix.lower()}")
+        report = clean_file(source, destination, columns)
+    except (OSError, ValueError) as error:
+        AuditLog().write(tool="clean_file", arguments={"upload": filename}, outcome="error")
+        return jsonify(error=str(error)), 400
+    AuditLog().write(tool="clean_file", arguments={"upload": filename}, outcome="success")
+    return jsonify(filename=destination.name, report=report)
 
 
 @app.route("/facts", methods=["GET", "PUT", "DELETE"])
