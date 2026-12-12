@@ -1,6 +1,7 @@
 
 import json
 import time
+import uuid
 
 from flask import Flask, Request, Response, jsonify, render_template, request, send_file
 
@@ -330,12 +331,19 @@ def clean():
     if not source.is_file() or source.is_symlink():
         return jsonify(error="uploaded file not found"), 404
     try:
-        destination = output_path(f"{source.stem}-cleaned{source.suffix.lower()}")
+        unique = f"-{uuid.uuid4().hex}" if data.get("create_chat") is True else ""
+        destination = output_path(f"{source.stem}-cleaned{unique}{source.suffix.lower()}")
         report = clean_file(source, destination, columns)
     except (OSError, ValueError) as error:
         AuditLog().write(tool="clean_file", arguments={"upload": filename}, outcome="error")
         return jsonify(error=str(error)), 400
     AuditLog().write(tool="clean_file", arguments={"upload": filename}, outcome="success")
+    if data.get("create_chat") is True:
+        session = create_session()
+        content = json.dumps({"filename": destination.name, "report": report})
+        if data.get("memory") is True:
+            save_message("assistant", "[cleaned-file]" + content, session["id"])
+        return jsonify(filename=destination.name, report=report, session_id=session["id"])
     return jsonify(filename=destination.name, report=report)
 
 

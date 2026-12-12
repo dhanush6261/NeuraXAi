@@ -56,6 +56,27 @@ class CleaningTests(unittest.TestCase):
         download.close()
         self.assertEqual((Path(config.DATA_DIR) / "uploads" / "items.csv").read_bytes(), original)
 
+    def test_cleaning_result_is_saved_in_its_own_session(self):
+        save_upload("items.csv", b"x\n1\n1\n")
+        response = self.client.post("/clean", json={"upload": "items.csv", "create_chat": True, "memory": True})
+        self.assertEqual(response.status_code, 200)
+        session_id = response.get_json()["session_id"]
+        messages = self.client.get(f"/sessions/{session_id}/messages").get_json()["messages"]
+        self.assertEqual(len(messages), 1)
+        self.assertIn(response.get_json()["filename"], messages[0]["content"])
+        self.assertIn('"duplicate_rows_removed": 1', messages[0]["content"])
+        self.assertEqual(self.client.get(f"/sessions/{session_id}/messages").get_json()["messages"], messages)
+
+    def test_new_chat_outputs_do_not_overwrite_previous_downloads(self):
+        save_upload("items.csv", b"x\n1\n1\n")
+        first = self.client.post("/clean", json={"upload": "items.csv", "create_chat": True, "memory": True}).get_json()
+        save_upload("items.csv", b"x\n2\n2\n")
+        second = self.client.post("/clean", json={"upload": "items.csv", "create_chat": True, "memory": True}).get_json()
+        self.assertNotEqual(first["filename"], second["filename"])
+        first_download = self.client.get("/outputs/" + first["filename"])
+        self.assertEqual(first_download.data, b"x\r\n1\r\n")
+        first_download.close()
+
 
 if __name__ == "__main__":
     unittest.main()
