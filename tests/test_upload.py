@@ -54,6 +54,12 @@ class UploadTests(unittest.TestCase):
             self.assertEqual(self.upload("big.txt", b"12345").status_code, 400)
         self.assertEqual(self.upload("bad.txt", b"\xff").status_code, 400)
 
+    def test_upload_size_boundary(self):
+        limit = 30 * 1024 * 1024
+        self.assertEqual(config.MAX_UPLOAD_BYTES, limit)
+        self.assertEqual(self.upload("boundary.txt", b"a" * limit).status_code, 201)
+        self.assertEqual(self.upload("oversize.txt", b"a" * (limit + 1)).status_code, 400)
+
     def test_extraction_is_capped_by_token_budget(self):
         save_upload("long.txt", b"word " * 100)
         extracted = extract_upload("long.txt", 12)
