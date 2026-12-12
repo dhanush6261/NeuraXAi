@@ -2,10 +2,19 @@
 import json
 import time
 
-from flask import Flask, Request, Response, jsonify, render_template, request
+from flask import Flask, Request, Response, jsonify, render_template, request, send_file
 
 from core import config, db, memory
-from core.files import delete_upload, extract_upload, list_uploads, save_upload
+from core.files import (
+    delete_output,
+    delete_upload,
+    extract_upload,
+    list_outputs,
+    list_uploads,
+    output_path,
+    save_upload,
+    upload_path,
+)
 from core.backup import (
     export_memory as build_backup,
     import_memory as restore_backup,
@@ -49,6 +58,7 @@ from tools.datetime_tool import current_date, current_time
 from tools.units import convert
 from tools.system_info import describe_system
 from tools.files import list_approved_data_files
+from tools.pdf_tables import extract_pdf_tables, write_tables_xlsx
 from tools.text_tools import count_text
 from core.router import TOOL_CALL_FORMAT, proposed_tool_call, route
 
@@ -247,6 +257,60 @@ def remove_upload(filename):
     if not deleted:
         return jsonify(error="uploaded file not found"), 404
     return "", 204
+
+
+@app.route("/pdf-tables", methods=["POST"])
+def pdf_tables():
+    data = request.get_json(silent=True)
+    filename = data.get("upload") if isinstance(data, dict) else None
+    if not isinstance(filename, str):
+        return jsonify(error="upload must name a PDF"), 400
+    try:
+        source = upload_path(filename)
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+    if source.suffix.lower() != ".pdf":
+        return jsonify(error="choose a PDF upload to convert"), 400
+    if not source.is_file() or source.is_symlink():
+        return jsonify(error="uploaded file not found"), 404
+    try:
+        tables = extract_pdf_tables(source)
+    except ValueError as error:
+        AuditLog().write(tool="pdf_tables", arguments={"upload": filename}, outcome="error")
+        return jsonify(error=str(error)), 400
+    if not tables:
+        AuditLog().write(tool="pdf_tables", arguments={"upload": filename}, outcome="no_tables")
+        return jsonify(message="No tables found in this PDF.", tables=[])
+    output_name = f"{source.stem}-tables.xlsx"
+    try:
+        destination = output_path(output_name)
+        write_tables_xlsx(tables, destination)
+    except (OSError, ValueError) as error:
+        AuditLog().write(tool="pdf_tables", arguments={"upload": filename}, outcome="error")
+        return jsonify(error=f"could not create Excel file: {error}"), 500
+    report = [{"sheet": f"Table {number}", "rows": len(table)} for number, table in enumerate(tables, start=1)]
+    AuditLog().write(tool="pdf_tables", arguments={"upload": filename}, outcome="success")
+    return jsonify(filename=destination.name, tables=report)
+
+
+@app.route("/outputs", methods=["GET"])
+def outputs():
+    return jsonify(outputs=list_outputs())
+
+
+@app.route("/outputs/<path:filename>", methods=["GET", "DELETE"])
+def output(filename):
+    try:
+        path = output_path(filename)
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+    if request.method == "DELETE":
+        if not delete_output(filename):
+            return jsonify(error="generated file not found"), 404
+        return "", 204
+    if not path.is_file() or path.is_symlink():
+        return jsonify(error="generated file not found"), 404
+    return send_file(path, as_attachment=True, download_name=path.name)
 
 
 @app.route("/facts", methods=["GET", "PUT", "DELETE"])

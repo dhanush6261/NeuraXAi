@@ -21,10 +21,12 @@ const clearSearchButton = document.getElementById("clear-session-search");
 const searchResults = document.getElementById("search-results");
 const uploadInput = document.getElementById("upload-input");
 const uploadStatus = document.getElementById("upload-status");
+const pdfTableStatus = document.getElementById("pdf-table-status");
 let selectedUpload = null;
 
 function renderUploadStatus(message = "") {
   uploadStatus.replaceChildren();
+  pdfTableStatus.replaceChildren();
   if (!selectedUpload) { uploadStatus.textContent = message; return; }
   uploadStatus.append(`File: ${selectedUpload} `);
   const remove = document.createElement("button");
@@ -39,6 +41,44 @@ function renderUploadStatus(message = "") {
     } catch (error) { renderUploadStatus(error.message || "Could not remove file."); }
   });
   uploadStatus.append(remove);
+  if (selectedUpload.toLowerCase().endsWith(".pdf")) {
+    const convert = document.createElement("button");
+    convert.type = "button";
+    convert.textContent = "Convert PDF tables to Excel";
+    convert.addEventListener("click", convertPdfTables);
+    uploadStatus.append(convert);
+  }
+}
+
+async function convertPdfTables() {
+  if (!selectedUpload) return;
+  pdfTableStatus.textContent = "Converting PDF tables…";
+  try {
+    const result = await requestJSON("/pdf-tables", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ upload: selectedUpload })
+    });
+    if (!result.filename) {
+      pdfTableStatus.textContent = result.message || "No tables found in this PDF.";
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = `/outputs/${encodeURIComponent(result.filename)}`;
+    link.textContent = `Download ${result.filename}`;
+    link.download = result.filename;
+    const report = result.tables.map((table) => `${table.sheet}: ${table.rows} rows`).join(", ");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Delete Excel file";
+    remove.addEventListener("click", async () => {
+      await requestJSON(`/outputs/${encodeURIComponent(result.filename)}`, { method: "DELETE" });
+      pdfTableStatus.textContent = "Generated Excel file deleted.";
+    });
+    pdfTableStatus.append(link, ` (${report}) `, remove);
+  } catch (error) {
+    pdfTableStatus.textContent = error.message || "Could not convert PDF tables.";
+  }
 }
 
 uploadInput.addEventListener("change", async () => {
