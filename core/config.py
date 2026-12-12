@@ -120,7 +120,7 @@ MAX_IMPORT_BYTES = _read(
     "NEURAXAI_MAX_IMPORT_BYTES", 50 * 1024 * 1024, lambda value: _positive(int(value))
 )
 MAX_UPLOAD_BYTES = _read(
-    "NEURAXAI_MAX_UPLOAD_BYTES", 1024 * 1024, lambda value: _positive(int(value))
+    "NEURAXAI_MAX_UPLOAD_BYTES", 30 * 1024 * 1024, lambda value: _positive(int(value))
 )
 # Uploaded documents consume only part of the model context so the system
 # rules, the user's request, and a useful reply always remain available.
