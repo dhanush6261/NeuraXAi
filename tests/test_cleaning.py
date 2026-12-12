@@ -8,7 +8,7 @@ from unittest import mock
 from openpyxl import Workbook, load_workbook
 
 import app as app_module
-from core import config
+from core import config, memory
 from core.files import save_upload
 from tools.cleaning import clean_file
 
@@ -20,6 +20,9 @@ class CleaningTests(unittest.TestCase):
         patcher = mock.patch.object(config, "DATA_DIR", str(Path(self.temp.name) / "data"))
         patcher.start()
         self.addCleanup(patcher.stop)
+        memory_patcher = mock.patch.object(memory, "MEMORY_FILE", str(Path(self.temp.name) / "memory.json"))
+        memory_patcher.start()
+        self.addCleanup(memory_patcher.stop)
         self.client = app_module.app.test_client()
 
     def test_csv_cleaning_keeps_expected_rows_and_original_bytes(self):
@@ -66,6 +69,8 @@ class CleaningTests(unittest.TestCase):
         self.assertIn(response.get_json()["filename"], messages[0]["content"])
         self.assertIn('"duplicate_rows_removed": 1', messages[0]["content"])
         self.assertEqual(self.client.get(f"/sessions/{session_id}/messages").get_json()["messages"], messages)
+        sessions = self.client.get("/sessions").get_json()["sessions"]
+        self.assertEqual(next(item["title"] for item in sessions if item["id"] == session_id), "Cleaned: items.csv")
 
     def test_new_chat_outputs_do_not_overwrite_previous_downloads(self):
         save_upload("items.csv", b"x\n1\n1\n")
@@ -76,6 +81,12 @@ class CleaningTests(unittest.TestCase):
         first_download = self.client.get("/outputs/" + first["filename"])
         self.assertEqual(first_download.data, b"x\r\n1\r\n")
         first_download.close()
+
+    def test_recleaning_generated_filename_stays_short_and_distinct(self):
+        name = "items-cleaned-" + "a" * 32 + "-cleaned-" + "b" * 32 + ".csv"
+        save_upload(name, b"x\n1\n")
+        result = self.client.post("/clean", json={"upload": name, "create_chat": True, "memory": True}).get_json()
+        self.assertRegex(result["filename"], r"^items-cleaned-[0-9a-f]{32}\.csv$")
 
 
 if __name__ == "__main__":
