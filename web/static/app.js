@@ -71,7 +71,13 @@ async function cleanSpreadsheet() {
     link.textContent = `Download ${result.filename}`;
     link.download = result.filename;
     const report = result.report;
-    pdfTableStatus.replaceChildren(link, ` (${report.empty_rows_removed} blank and ${report.duplicate_rows_removed} duplicate rows removed)`);
+    pdfTableStatus.textContent = "";
+    const message = addMessage(
+      `Cleaning complete. ${report.empty_rows_removed} blank and ${report.duplicate_rows_removed} duplicate rows removed.`,
+      "ai"
+    );
+    message.append(document.createElement("br"), link);
+    scrollBottom(true);
   } catch (error) {
     pdfTableStatus.textContent = error.message || "Could not clean spreadsheet.";
   }
