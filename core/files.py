@@ -9,10 +9,18 @@ from tools.extractors import cap_text, extract_document
 
 
 ALLOWED_UPLOAD_SUFFIXES = {".csv", ".txt", ".pdf", ".xlsx", ".docx"}
+ALLOWED_OUTPUT_SUFFIXES = {".xlsx"}
 
 
 def uploads_dir():
     folder = Path(config.DATA_DIR) / "uploads"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def outputs_dir():
+    """Return the private folder used for generated, downloadable files."""
+    folder = Path(config.DATA_DIR) / "outputs"
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 
@@ -33,6 +41,26 @@ def upload_path(filename):
     name = sanitize_upload_name(filename)
     try:
         return allowed_path(uploads_dir() / name, [uploads_dir()])
+    except UnsafePath as error:
+        raise ValueError(str(error)) from error
+
+
+def sanitize_output_name(filename):
+    """Validate a generated-file name before it is served or deleted."""
+    if not isinstance(filename, str) or not filename or "/" in filename or "\\" in filename:
+        raise ValueError("filename must not contain a path")
+    if filename in {".", ".."} or ".." in Path(filename).parts:
+        raise ValueError("filename must not contain parent traversal")
+    cleaned = re.sub(r"[^A-Za-z0-9._ -]", "_", filename).strip(" .")
+    if not cleaned or Path(cleaned).suffix.lower() not in ALLOWED_OUTPUT_SUFFIXES:
+        raise ValueError("only generated .xlsx files are available")
+    return cleaned
+
+
+def output_path(filename):
+    name = sanitize_output_name(filename)
+    try:
+        return allowed_path(outputs_dir() / name, [outputs_dir()])
     except UnsafePath as error:
         raise ValueError(str(error)) from error
 
@@ -60,6 +88,20 @@ def list_uploads():
 
 def delete_upload(filename):
     path = upload_path(filename)
+    if not path.is_file() or path.is_symlink():
+        return False
+    path.unlink()
+    return True
+
+
+def list_outputs():
+    folder = outputs_dir()
+    return [item.name for item in sorted(folder.iterdir(), key=lambda item: item.name.lower())
+            if item.is_file() and not item.is_symlink() and item.suffix.lower() in ALLOWED_OUTPUT_SUFFIXES]
+
+
+def delete_output(filename):
+    path = output_path(filename)
     if not path.is_file() or path.is_symlink():
         return False
     path.unlink()
