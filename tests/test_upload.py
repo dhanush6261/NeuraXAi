@@ -23,10 +23,13 @@ class UploadTests(unittest.TestCase):
         self.client = app_module.app.test_client()
 
     def upload(self, name, content):
-        return self.client.post(
+        response = self.client.post(
             "/upload", data={"file": (io.BytesIO(content), name)},
             content_type="multipart/form-data",
         )
+        response.request.close()
+        response.request.environ["wsgi.input"].close()
+        return response
 
     def test_accepts_csv_and_txt_and_lists_then_deletes(self):
         response = self.upload("notes.txt", b"one two three")
@@ -53,6 +56,12 @@ class UploadTests(unittest.TestCase):
         with mock.patch.object(config, "MAX_UPLOAD_BYTES", 4):
             self.assertEqual(self.upload("big.txt", b"12345").status_code, 400)
         self.assertEqual(self.upload("bad.txt", b"\xff").status_code, 400)
+
+    def test_upload_size_boundary(self):
+        limit = 30 * 1024 * 1024
+        self.assertEqual(config.MAX_UPLOAD_BYTES, limit)
+        self.assertEqual(self.upload("boundary.txt", b"a" * limit).status_code, 201)
+        self.assertEqual(self.upload("oversize.txt", b"a" * (limit + 1)).status_code, 400)
 
     def test_extraction_is_capped_by_token_budget(self):
         save_upload("long.txt", b"word " * 100)
