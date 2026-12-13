@@ -11,7 +11,7 @@ from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 import app as app_module
-from core import config
+from core import config, memory
 from core.files import save_upload
 from tools.pdf_tables import extract_pdf_tables, write_tables_xlsx
 
@@ -25,6 +25,9 @@ class PdfTablesTests(unittest.TestCase):
         patcher = mock.patch.object(config, "DATA_DIR", str(self.data_dir))
         patcher.start()
         self.addCleanup(patcher.stop)
+        memory_patch = mock.patch.object(memory, "MEMORY_FILE", str(self.folder / "memory.json"))
+        memory_patch.start()
+        self.addCleanup(memory_patch.stop)
         self.client = app_module.app.test_client()
 
     def make_two_table_pdf(self, path):
@@ -100,6 +103,29 @@ class PdfTablesTests(unittest.TestCase):
         download.close()
         self.assertEqual(self.client.delete("/outputs/invoice-tables.xlsx").status_code, 204)
         self.assertEqual(self.client.get("/outputs/invoice-tables.xlsx").status_code, 404)
+
+    def test_chat_conversion_preserves_download_and_respects_memory(self):
+        pdf = self.folder / "invoice.pdf"
+        self.make_two_table_pdf(pdf)
+        with pdf.open("rb") as stream:
+            upload = self.client.post("/upload", data={"file": (stream, "invoice.pdf")})
+        filename = upload.get_json()["name"]
+        outputs = []
+        for remember in (True, False):
+            result = self.client.post("/pdf-tables", json={
+                "upload": filename, "create_chat": True, "memory": remember
+            }).get_json()
+            messages = self.client.get(f"/sessions/{result['session_id']}/messages").get_json()["messages"]
+            if remember:
+                self.assertTrue(messages[0]["content"].startswith("[pdf-tables]"))
+                self.assertIn(result["filename"], messages[0]["content"])
+            else:
+                self.assertEqual(messages, [])
+            outputs.append(result["filename"])
+        self.assertNotEqual(*outputs)
+        with self.client.get("/outputs/" + outputs[0]) as download:
+            workbook = load_workbook(io.BytesIO(download.data))
+            self.assertEqual(workbook.sheetnames, ["Table 1", "Table 2"])
 
     def test_route_reports_no_tables_and_rejects_non_pdf_or_paths(self):
         blank = self.folder / "blank.pdf"

@@ -22,6 +22,8 @@ const searchResults = document.getElementById("search-results");
 const uploadInput = document.getElementById("upload-input");
 const uploadStatus = document.getElementById("upload-status");
 const pdfTableStatus = document.getElementById("pdf-table-status");
+const pdfPicker = document.getElementById("pdf-picker");
+const pdfPickerButton = document.getElementById("pdf-picker-btn");
 let selectedUpload = null;
 
 function renderUploadStatus(message = "") {
@@ -49,7 +51,7 @@ function renderUploadStatus(message = "") {
     const convert = document.createElement("button");
     convert.type = "button";
     convert.textContent = "Convert PDF tables to Excel";
-    convert.addEventListener("click", convertPdfTables);
+    convert.addEventListener("click", () => convertPdfTables(selectedUpload));
     uploadStatus.append(convert);
   }
   if (/\.(csv|xlsx)$/i.test(selectedUpload)) {
@@ -81,47 +83,51 @@ async function cleanSpreadsheet() {
   }
 }
 
-async function convertPdfTables() {
-  if (!selectedUpload) return;
+async function convertPdfTables(filename, file) {
+  if (pdfPickerButton.disabled) return;
+  pdfPickerButton.disabled = true;
+  const saveResult = memoryToggle.checked;
   pdfTableStatus.textContent = "Converting PDF tables…";
   try {
+    if (file) filename = (await uploadDocument(file)).name;
     const result = await requestJSON("/pdf-tables", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ upload: selectedUpload })
+      body: JSON.stringify({ upload: filename, create_chat: true, memory: saveResult })
     });
     if (!result.filename) {
       pdfTableStatus.textContent = result.message || "No tables found in this PDF.";
       return;
     }
-    const link = document.createElement("a");
-    link.href = `/outputs/${encodeURIComponent(result.filename)}`;
-    link.textContent = `Download ${result.filename}`;
-    link.download = result.filename;
-    const report = result.tables.map((table) => `${table.sheet}: ${table.rows} rows`).join(", ");
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = "Delete Excel file";
-    remove.addEventListener("click", async () => {
-      await requestJSON(`/outputs/${encodeURIComponent(result.filename)}`, { method: "DELETE" });
-      pdfTableStatus.textContent = "Generated Excel file deleted.";
-    });
-    pdfTableStatus.append(link, ` (${report}) `, remove);
+    await activateSession(result.session_id);
+    if (!saveResult) addMessage("[pdf-tables]" + JSON.stringify(result), "ai");
+    pdfTableStatus.textContent = "";
   } catch (error) {
     pdfTableStatus.textContent = error.message || "Could not convert PDF tables.";
+  } finally {
+    pdfPickerButton.disabled = false;
   }
+}
+
+pdfPickerButton.addEventListener("click", () => pdfPicker.click());
+pdfPicker.addEventListener("change", () => {
+  const [file] = pdfPicker.files;
+  pdfPicker.value = "";
+  if (file) convertPdfTables(file.name, file);
+});
+
+async function uploadDocument(file) {
+  const form = new FormData();
+  form.append("file", file);
+  return requestJSON("/upload", { method: "POST", body: form });
 }
 
 uploadInput.addEventListener("change", async () => {
   const [file] = uploadInput.files;
   if (!file) return;
-  const form = new FormData();
-  form.append("file", file);
   renderUploadStatus("Uploading…");
   try {
-    const response = await fetch("/upload", { method: "POST", body: form });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error || "Could not upload file.");
+    const body = await uploadDocument(file);
     selectedUpload = body.name;
     renderUploadStatus();
   } catch (error) { selectedUpload = null; renderUploadStatus(error.message || "Could not upload file."); }
@@ -570,6 +576,37 @@ function addMessage(text, cls) {
       }
     } catch {
       div.textContent = "Could not display the cleaning result.";
+    }
+  } else if (cls === "ai" && text.startsWith("[pdf-tables]")) {
+    try {
+      const result = JSON.parse(text.slice("[pdf-tables]".length));
+      if (!/^[\w .-]+-tables-[a-f0-9]{32}\.xlsx$/i.test(result.filename)) throw new Error();
+      div.textContent = result.tables.map(table => `${table.sheet}: ${table.rows} rows`).join(", ");
+      const link = document.createElement("a");
+      link.href = `/outputs/${encodeURIComponent(result.filename)}`;
+      link.download = result.filename;
+      link.textContent = "Download Excel workbook";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Delete Excel file";
+      const status = document.createElement("span");
+      const showDeleted = () => {
+        link.remove();
+        remove.remove();
+        status.textContent = "Workbook deleted.";
+      };
+      remove.addEventListener("click", async () => {
+        try {
+          await requestJSON(link.href, { method: "DELETE" });
+          showDeleted();
+        } catch (error) { status.textContent = error.message; }
+      });
+      div.append(document.createElement("br"), link, " ", remove, status);
+      fetch(link.href, { method: "HEAD" }).then(response => {
+        if (response.status === 404) showDeleted();
+      }).catch(() => {});
+    } catch {
+      div.textContent = "Could not display the PDF conversion result.";
     }
   } else if (cls === "ai") {
     renderReply(div, text);
