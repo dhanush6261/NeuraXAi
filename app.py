@@ -284,7 +284,9 @@ def pdf_tables():
     if not tables:
         AuditLog().write(tool="pdf_tables", arguments={"upload": filename}, outcome="no_tables")
         return jsonify(message="No tables found in this PDF.", tables=[])
-    output_name = f"{source.stem}-tables.xlsx"
+    create_chat = data.get("create_chat") is True
+    output_name = (f"{source.stem[:64]}-tables-{uuid.uuid4().hex}.xlsx"
+                   if create_chat else f"{source.stem}-tables.xlsx")
     try:
         destination = output_path(output_name)
         write_tables_xlsx(tables, destination)
@@ -293,7 +295,13 @@ def pdf_tables():
         return jsonify(error=f"could not create Excel file: {error}"), 500
     report = [{"sheet": f"Table {number}", "rows": len(table)} for number, table in enumerate(tables, start=1)]
     AuditLog().write(tool="pdf_tables", arguments={"upload": filename}, outcome="success")
-    return jsonify(filename=destination.name, tables=report)
+    result = {"filename": destination.name, "tables": report}
+    if create_chat:
+        session = create_session(f"PDF tables: {source.name}")
+        if data.get("memory") is True:
+            save_message("assistant", "[pdf-tables]" + json.dumps(result), session["id"])
+        result["session_id"] = session["id"]
+    return jsonify(result)
 
 
 @app.route("/outputs", methods=["GET"])
