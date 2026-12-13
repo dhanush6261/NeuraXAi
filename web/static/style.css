@@ -38,10 +38,19 @@ body {
 .session-sidebar {
   width: 240px;
   flex: 0 0 240px;
+  min-height: 0;
   padding: 14px;
   background: #202123;
   border-right: 1px solid #444;
-  overflow-y: auto;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  scrollbar-color: #777 #202123;
+}
+
+.session-sidebar:focus-visible {
+  outline: 2px solid #19c37d;
+  outline-offset: -2px;
 }
 
 #new-chat-btn,
