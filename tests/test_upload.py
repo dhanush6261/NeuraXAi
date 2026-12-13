@@ -23,10 +23,13 @@ class UploadTests(unittest.TestCase):
         self.client = app_module.app.test_client()
 
     def upload(self, name, content):
-        return self.client.post(
+        response = self.client.post(
             "/upload", data={"file": (io.BytesIO(content), name)},
             content_type="multipart/form-data",
         )
+        response.request.close()
+        response.request.environ["wsgi.input"].close()
+        return response
 
     def test_accepts_csv_and_txt_and_lists_then_deletes(self):
         response = self.upload("notes.txt", b"one two three")
