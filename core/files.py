@@ -1,6 +1,7 @@
 """Private upload storage and text extraction for Task 33."""
 
 import re
+import uuid
 from pathlib import Path
 
 from core import config
@@ -76,8 +77,21 @@ def save_upload(filename, content):
             content.decode("utf-8-sig")
         except UnicodeDecodeError as error:
             raise ValueError("file must be valid UTF-8 text") from error
-    path.write_bytes(content)
-    return path.name
+    while True:
+        try:
+            stream = path.open("xb")
+        except FileExistsError:
+            original = Path(sanitize_upload_name(filename))
+            name = f"{original.stem[:180]}-{uuid.uuid4().hex}{original.suffix}"
+            path = upload_path(name)
+            continue
+        try:
+            with stream:
+                stream.write(content)
+        except OSError:
+            path.unlink(missing_ok=True)
+            raise
+        return path.name
 
 
 def list_uploads():

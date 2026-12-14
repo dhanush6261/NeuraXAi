@@ -1,6 +1,7 @@
 """Task 33: safe CSV/TXT upload and untrusted prompt coverage."""
 
 import io
+from concurrent.futures import ThreadPoolExecutor
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,6 +39,23 @@ class UploadTests(unittest.TestCase):
         self.assertEqual(self.client.get("/uploads").get_json(), {"uploads": ["notes.txt"]})
         self.assertEqual(self.client.delete("/uploads/notes.txt").status_code, 204)
         self.assertEqual(self.client.get("/uploads").get_json(), {"uploads": []})
+
+    def test_same_name_uploads_keep_independent_contents_and_deletion(self):
+        first = self.upload("notes.txt", b"first").get_json()["name"]
+        second = self.upload("notes.txt", b"second").get_json()["name"]
+        self.assertNotEqual(first, second)
+        self.assertEqual(extract_upload(first, 100), "first")
+        self.assertEqual(extract_upload(second, 100), "second")
+        self.assertEqual(self.client.delete(f"/uploads/{second}").status_code, 204)
+        self.assertEqual(extract_upload(first, 100), "first")
+
+    def test_concurrent_uploads_with_same_name_preserve_every_file(self):
+        contents = [f"value {index}".encode() for index in range(8)]
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            names = list(executor.map(lambda content: save_upload("shared.txt", content), contents))
+        self.assertEqual(len(set(names)), len(contents))
+        for name, content in zip(names, contents):
+            self.assertEqual((self.data_dir / "uploads" / name).read_bytes(), content)
 
     def test_rejects_unapproved_types_and_paths(self):
         for name in ("notes.exe", "../notes.txt"):

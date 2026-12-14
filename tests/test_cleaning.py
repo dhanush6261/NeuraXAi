@@ -75,8 +75,8 @@ class CleaningTests(unittest.TestCase):
     def test_new_chat_outputs_do_not_overwrite_previous_downloads(self):
         save_upload("items.csv", b"x\n1\n1\n")
         first = self.client.post("/clean", json={"upload": "items.csv", "create_chat": True, "memory": True}).get_json()
-        save_upload("items.csv", b"x\n2\n2\n")
-        second = self.client.post("/clean", json={"upload": "items.csv", "create_chat": True, "memory": True}).get_json()
+        second_upload = save_upload("items.csv", b"x\n2\n2\n")
+        second = self.client.post("/clean", json={"upload": second_upload, "create_chat": True, "memory": True}).get_json()
         self.assertNotEqual(first["filename"], second["filename"])
         first_download = self.client.get("/outputs/" + first["filename"])
         self.assertEqual(first_download.data, b"x\r\n1\r\n")
