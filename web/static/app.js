@@ -26,7 +26,7 @@ const pdfTableStatus = document.getElementById("pdf-table-status");
 const pdfPicker = document.getElementById("pdf-picker");
 const pdfPickerButton = document.getElementById("pdf-picker-btn");
 const cleanPicker = document.getElementById("clean-picker");
-const fileToolsToggle = document.getElementById("file-tools-toggle");
+const fileToolsToggle = document.getElementById("composer-plus-btn");
 const fileToolsMenu = document.getElementById("file-tools-menu");
 let selectedUpload = null;
 
@@ -166,7 +166,7 @@ if (fileToolsToggle && fileToolsMenu) {
   });
 
   document.addEventListener("click", (event) => {
-    if (!fileToolsMenu.hidden && !event.target.closest(".file-tools-wrap")) {
+    if (!fileToolsMenu.hidden && !event.target.closest(".composer-plus-wrap")) {
       setFileToolsMenuOpen(false);
     }
   });
