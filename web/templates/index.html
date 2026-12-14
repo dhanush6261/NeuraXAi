@@ -21,8 +21,25 @@
     <aside class="session-sidebar" aria-label="Chat sessions" tabindex="0">
       <button id="new-chat-btn" type="button">+ New chat</button>
       <button id="memory-panel-btn" type="button">Memory</button>
-      <button id="pdf-picker-btn" type="button">Convert PDF tables to Excel</button>
+      <div class="file-tools-wrap">
+        <div class="file-tools-pill">
+          <button id="pdf-picker-btn" type="button">Convert PDF tables to Excel</button>
+          <button
+            id="file-tools-toggle"
+            type="button"
+            aria-label="More document options"
+            aria-expanded="false"
+            aria-controls="file-tools-menu"
+          >▾</button>
+        </div>
+        <div id="file-tools-menu" class="file-tools-menu" role="menu" hidden>
+          <button type="button" role="menuitem" data-file-action="pdf">PDF tables to Excel (.pdf)</button>
+          <button type="button" role="menuitem" data-file-action="clean">Clean spreadsheet (.csv, .xlsx)</button>
+          <button type="button" role="menuitem" data-file-action="upload">Upload document (.pdf, .xlsx, .docx, .csv, .txt)</button>
+        </div>
+      </div>
       <input id="pdf-picker" type="file" accept=".pdf,application/pdf" hidden />
+      <input id="clean-picker" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
       <div class="session-search">
         <label for="session-search-input">Search chats</label>
         <div class="search-input-wrap">
