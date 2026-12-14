@@ -61,7 +61,7 @@ function renderUploadStatus(message = "") {
     const clean = document.createElement("button");
     clean.type = "button";
     clean.textContent = "Remove blank and duplicate rows";
-    clean.addEventListener("click", cleanSpreadsheet);
+    clean.addEventListener("click", () => cleanSpreadsheet(selectedUpload));
     uploadStatus.append(clean);
   }
 }
@@ -172,6 +172,7 @@ async function uploadDocument(file) {
 
 uploadInput.addEventListener("change", async () => {
   const [file] = uploadInput.files;
+  uploadInput.value = "";
   if (!file) return;
   renderUploadStatus("Uploading…");
   try {
