@@ -24,6 +24,9 @@ const uploadStatus = document.getElementById("upload-status");
 const pdfTableStatus = document.getElementById("pdf-table-status");
 const pdfPicker = document.getElementById("pdf-picker");
 const pdfPickerButton = document.getElementById("pdf-picker-btn");
+const cleanPicker = document.getElementById("clean-picker");
+const fileToolsToggle = document.getElementById("file-tools-toggle");
+const fileToolsMenu = document.getElementById("file-tools-menu");
 let selectedUpload = null;
 
 function renderUploadStatus(message = "") {
@@ -58,20 +61,21 @@ function renderUploadStatus(message = "") {
     const clean = document.createElement("button");
     clean.type = "button";
     clean.textContent = "Remove blank and duplicate rows";
-    clean.addEventListener("click", cleanSpreadsheet);
+    clean.addEventListener("click", () => cleanSpreadsheet(selectedUpload));
     uploadStatus.append(clean);
   }
 }
 
-async function cleanSpreadsheet() {
-  if (!selectedUpload) return;
+async function cleanSpreadsheet(filename = selectedUpload, file = null) {
+  if (!filename && !file) return;
   const saveResult = memoryToggle.checked;
   pdfTableStatus.textContent = "Cleaning spreadsheet…";
   try {
+    if (file) filename = (await uploadDocument(file)).name;
     const result = await requestJSON("/clean", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ upload: selectedUpload, create_chat: true, memory: saveResult })
+      body: JSON.stringify({ upload: filename, create_chat: true, memory: saveResult })
     });
     pdfTableStatus.textContent = "";
     await activateSession(result.session_id);
@@ -116,6 +120,50 @@ pdfPicker.addEventListener("change", () => {
   if (file) convertPdfTables(file.name, file);
 });
 
+if (cleanPicker) {
+  cleanPicker.addEventListener("change", () => {
+    const [file] = cleanPicker.files;
+    cleanPicker.value = "";
+    if (file) cleanSpreadsheet(file.name, file);
+  });
+}
+
+function setFileToolsMenuOpen(open) {
+  if (!fileToolsMenu || !fileToolsToggle) return;
+  fileToolsMenu.hidden = !open;
+  fileToolsToggle.setAttribute("aria-expanded", String(open));
+}
+
+if (fileToolsToggle && fileToolsMenu) {
+  fileToolsToggle.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setFileToolsMenuOpen(fileToolsMenu.hidden);
+  });
+
+  fileToolsMenu.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-file-action]");
+    if (!button) return;
+    setFileToolsMenuOpen(false);
+    const action = button.dataset.fileAction;
+    if (action === "pdf") pdfPicker.click();
+    else if (action === "clean" && cleanPicker) cleanPicker.click();
+    else if (action === "upload") uploadInput.click();
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!fileToolsMenu.hidden && !event.target.closest(".file-tools-wrap")) {
+      setFileToolsMenuOpen(false);
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !fileToolsMenu.hidden) {
+      setFileToolsMenuOpen(false);
+      fileToolsToggle.focus();
+    }
+  });
+}
+
 async function uploadDocument(file) {
   const form = new FormData();
   form.append("file", file);
@@ -124,6 +172,7 @@ async function uploadDocument(file) {
 
 uploadInput.addEventListener("change", async () => {
   const [file] = uploadInput.files;
+  uploadInput.value = "";
   if (!file) return;
   renderUploadStatus("Uploading…");
   try {

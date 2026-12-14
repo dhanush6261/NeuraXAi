@@ -379,7 +379,6 @@ body {
 
 
 #memory-panel-btn,
-#pdf-picker-btn,
 #clear-memory-btn,
 .memory-row button {
   border: 0;
@@ -387,12 +386,84 @@ body {
   cursor: pointer;
 }
 
-#memory-panel-btn, #pdf-picker-btn {
+#memory-panel-btn {
   width: 100%;
   margin-top: 8px;
   padding: 8px;
   background: #444654;
   color: #fff;
+}
+
+.file-tools-wrap {
+  position: relative;
+  margin-top: 8px;
+}
+
+.file-tools-pill {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  background: #444654;
+  border: 1px solid #5a5d6e;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+#pdf-picker-btn,
+#file-tools-toggle {
+  border: 0;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+#pdf-picker-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px 8px 12px;
+  text-align: left;
+  font-size: 13px;
+}
+
+#file-tools-toggle {
+  padding: 8px 12px;
+  border-left: 1px solid #5a5d6e;
+  font-size: 13px;
+}
+
+#pdf-picker-btn:hover,
+#file-tools-toggle:hover {
+  background: #525565;
+}
+
+.file-tools-menu {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 6px;
+  background: #2b2c36;
+  border: 1px solid #5a5d6e;
+  border-radius: 10px;
+}
+
+.file-tools-menu[hidden] {
+  display: none;
+}
+
+.file-tools-menu button {
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 9px;
+  background: transparent;
+  color: #ececf1;
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.file-tools-menu button:hover {
+  background: #444654;
 }
 
 .memory-panel {
