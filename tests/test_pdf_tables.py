@@ -78,6 +78,19 @@ class PdfTablesTests(unittest.TestCase):
         self.assertEqual(list(workbook["Table 1"].values), [("Item", "Cost"), ("Pen", "10")])
         self.assertEqual(list(workbook["Table 2"].values), [("City", "Code"), ("Hyderabad", "500001")])
 
+    def test_output_column_widths_and_multiline_rows(self):
+        output = self.folder / "formatted.xlsx"
+        write_tables_xlsx([[['Code', 'Description'], ['00123', 'Wireless mouse'],
+                            ['00456', 'Keyboard with\nnumber pad'], ['00789', 'Long text ' * 12]]], output)
+        sheet = load_workbook(output).active
+        self.assertEqual(sheet['A2'].value, '00123')
+        self.assertEqual(sheet['B2'].value, 'Wireless mouse')
+        self.assertGreaterEqual(sheet.column_dimensions['B'].width, len('Wireless mouse') + 2)
+        self.assertLessEqual(sheet.column_dimensions['B'].width, 45)
+        self.assertTrue(sheet['B3'].alignment.wrap_text)
+        self.assertGreaterEqual(sheet.row_dimensions[3].height, 30)
+        self.assertGreater(sheet.row_dimensions[4].height, 15)
+
     def test_pdf_with_no_tables_has_no_output_file(self):
         blank = self.folder / "blank.pdf"
         writer = PdfWriter()
