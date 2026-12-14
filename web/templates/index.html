@@ -21,23 +21,6 @@
     <aside class="session-sidebar" aria-label="Chat sessions" tabindex="0">
       <button id="new-chat-btn" type="button">+ New chat</button>
       <button id="memory-panel-btn" type="button">Memory</button>
-      <div class="file-tools-wrap">
-        <div class="file-tools-pill">
-          <button id="pdf-picker-btn" type="button">Convert PDF tables to Excel</button>
-          <button
-            id="file-tools-toggle"
-            type="button"
-            aria-label="More document options"
-            aria-expanded="false"
-            aria-controls="file-tools-menu"
-          >▾</button>
-        </div>
-        <div id="file-tools-menu" class="file-tools-menu" role="menu" hidden>
-          <button type="button" role="menuitem" data-file-action="pdf">PDF tables to Excel (.pdf)</button>
-          <button type="button" role="menuitem" data-file-action="clean">Clean spreadsheet (.csv, .xlsx)</button>
-          <button type="button" role="menuitem" data-file-action="upload">Upload document (.pdf, .xlsx, .docx, .csv, .txt)</button>
-        </div>
-      </div>
       <input id="pdf-picker" type="file" accept=".pdf,application/pdf" hidden />
       <input id="clean-picker" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
       <div class="session-search">
@@ -81,11 +64,37 @@
     </label>
     <div id="model-system" class="model-system" aria-live="polite" hidden></div>
     <label class="upload-control" for="upload-input">
-      Upload document
+      <span id="upload-label">Upload document</span>
       <input id="upload-input" type="file" accept=".csv,.txt,.pdf,.xlsx,.docx,text/plain,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
     </label>
     <div id="upload-status" class="upload-status" aria-live="polite"></div>
     <div id="pdf-table-status" class="upload-status" aria-live="polite"></div>
+
+    <div class="composer-plus-wrap">
+      <button
+        id="composer-plus-btn"
+        class="composer-plus-btn"
+        type="button"
+        title="File tools"
+        aria-label="Open file tools"
+        aria-expanded="false"
+        aria-controls="file-tools-menu"
+      >+</button>
+      <div id="file-tools-menu" class="file-tools-menu" role="menu" hidden>
+        <button type="button" role="menuitem" data-file-action="upload">
+          <span class="menu-item-title">Upload &amp; Ask / Summarize</span>
+          <span class="menu-item-sub">PDF, XLSX, DOCX, CSV, TXT</span>
+        </button>
+        <button type="button" role="menuitem" data-file-action="pdf">
+          <span class="menu-item-title">Convert PDF tables to Excel</span>
+          <span class="menu-item-sub">Extract tables into .xlsx sheets</span>
+        </button>
+        <button type="button" role="menuitem" data-file-action="clean">
+          <span class="menu-item-title">Clean Excel / CSV</span>
+          <span class="menu-item-sub">Remove blank and duplicate rows</span>
+        </button>
+      </div>
+    </div>
 
     <!-- Multiline textarea -->
     <textarea

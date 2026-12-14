@@ -20,19 +20,26 @@ const searchInput = document.getElementById("session-search-input");
 const clearSearchButton = document.getElementById("clear-session-search");
 const searchResults = document.getElementById("search-results");
 const uploadInput = document.getElementById("upload-input");
+const uploadLabel = document.getElementById("upload-label");
 const uploadStatus = document.getElementById("upload-status");
 const pdfTableStatus = document.getElementById("pdf-table-status");
 const pdfPicker = document.getElementById("pdf-picker");
-const pdfPickerButton = document.getElementById("pdf-picker-btn");
 const cleanPicker = document.getElementById("clean-picker");
-const fileToolsToggle = document.getElementById("file-tools-toggle");
+const fileToolsToggle = document.getElementById("composer-plus-btn");
 const fileToolsMenu = document.getElementById("file-tools-menu");
 let selectedUpload = null;
+let pdfConverting = false;
 
 function renderUploadStatus(message = "") {
   uploadStatus.replaceChildren();
   pdfTableStatus.replaceChildren();
-  if (!selectedUpload) { uploadStatus.textContent = message; return; }
+  if (!selectedUpload) {
+    if (uploadLabel) uploadLabel.textContent = "Upload document";
+    uploadStatus.textContent = message;
+    return;
+  }
+  const ext = selectedUpload.includes(".") ? selectedUpload.split(".").pop().toUpperCase() : "FILE";
+  if (uploadLabel) uploadLabel.textContent = `Change ${ext} file`;
   const filenameLabel = document.createElement("span");
   filenameLabel.className = "upload-filename";
   filenameLabel.textContent = `File: ${selectedUpload}`;
@@ -71,7 +78,11 @@ async function cleanSpreadsheet(filename = selectedUpload, file = null) {
   const saveResult = memoryToggle.checked;
   pdfTableStatus.textContent = "Cleaning spreadsheet…";
   try {
-    if (file) filename = (await uploadDocument(file)).name;
+    if (file) {
+      filename = (await uploadDocument(file)).name;
+      selectedUpload = filename;
+      renderUploadStatus();
+    }
     const result = await requestJSON("/clean", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -88,12 +99,16 @@ async function cleanSpreadsheet(filename = selectedUpload, file = null) {
 }
 
 async function convertPdfTables(filename, file) {
-  if (pdfPickerButton.disabled) return;
-  pdfPickerButton.disabled = true;
+  if (pdfConverting) return;
+  pdfConverting = true;
   const saveResult = memoryToggle.checked;
   pdfTableStatus.textContent = "Converting PDF tables…";
   try {
-    if (file) filename = (await uploadDocument(file)).name;
+    if (file) {
+      filename = (await uploadDocument(file)).name;
+      selectedUpload = filename;
+      renderUploadStatus();
+    }
     const result = await requestJSON("/pdf-tables", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -109,11 +124,10 @@ async function convertPdfTables(filename, file) {
   } catch (error) {
     pdfTableStatus.textContent = error.message || "Could not convert PDF tables.";
   } finally {
-    pdfPickerButton.disabled = false;
+    pdfConverting = false;
   }
 }
 
-pdfPickerButton.addEventListener("click", () => pdfPicker.click());
 pdfPicker.addEventListener("change", () => {
   const [file] = pdfPicker.files;
   pdfPicker.value = "";
@@ -151,7 +165,7 @@ if (fileToolsToggle && fileToolsMenu) {
   });
 
   document.addEventListener("click", (event) => {
-    if (!fileToolsMenu.hidden && !event.target.closest(".file-tools-wrap")) {
+    if (!fileToolsMenu.hidden && !event.target.closest(".composer-plus-wrap")) {
       setFileToolsMenuOpen(false);
     }
   });
@@ -179,6 +193,9 @@ uploadInput.addEventListener("change", async () => {
     const body = await uploadDocument(file);
     selectedUpload = body.name;
     renderUploadStatus();
+    pdfTableStatus.textContent = "File ready — press Send or type your own question.";
+    if (!input.value.trim()) input.value = "Summarize this file";
+    input.focus();
   } catch (error) { selectedUpload = null; renderUploadStatus(error.message || "Could not upload file."); }
 });
 
