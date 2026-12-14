@@ -179,6 +179,8 @@ uploadInput.addEventListener("change", async () => {
     const body = await uploadDocument(file);
     selectedUpload = body.name;
     renderUploadStatus();
+    pdfTableStatus.textContent = "File ready — ask a question or type \"Summarize this file\".";
+    input.focus();
   } catch (error) { selectedUpload = null; renderUploadStatus(error.message || "Could not upload file."); }
 });
 
