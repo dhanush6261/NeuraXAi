@@ -120,44 +120,49 @@ pdfPicker.addEventListener("change", () => {
   if (file) convertPdfTables(file.name, file);
 });
 
-cleanPicker.addEventListener("change", () => {
-  const [file] = cleanPicker.files;
-  cleanPicker.value = "";
-  if (file) cleanSpreadsheet(file.name, file);
-});
+if (cleanPicker) {
+  cleanPicker.addEventListener("change", () => {
+    const [file] = cleanPicker.files;
+    cleanPicker.value = "";
+    if (file) cleanSpreadsheet(file.name, file);
+  });
+}
 
 function setFileToolsMenuOpen(open) {
+  if (!fileToolsMenu || !fileToolsToggle) return;
   fileToolsMenu.hidden = !open;
   fileToolsToggle.setAttribute("aria-expanded", String(open));
 }
 
-fileToolsToggle.addEventListener("click", (event) => {
-  event.stopPropagation();
-  setFileToolsMenuOpen(fileToolsMenu.hidden);
-});
+if (fileToolsToggle && fileToolsMenu) {
+  fileToolsToggle.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setFileToolsMenuOpen(fileToolsMenu.hidden);
+  });
 
-fileToolsMenu.addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-file-action]");
-  if (!button) return;
-  setFileToolsMenuOpen(false);
-  const action = button.dataset.fileAction;
-  if (action === "pdf") pdfPicker.click();
-  else if (action === "clean") cleanPicker.click();
-  else if (action === "upload") uploadInput.click();
-});
-
-document.addEventListener("click", (event) => {
-  if (!fileToolsMenu.hidden && !event.target.closest(".file-tools-wrap")) {
+  fileToolsMenu.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-file-action]");
+    if (!button) return;
     setFileToolsMenuOpen(false);
-  }
-});
+    const action = button.dataset.fileAction;
+    if (action === "pdf") pdfPicker.click();
+    else if (action === "clean" && cleanPicker) cleanPicker.click();
+    else if (action === "upload") uploadInput.click();
+  });
 
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !fileToolsMenu.hidden) {
-    setFileToolsMenuOpen(false);
-    fileToolsToggle.focus();
-  }
-});
+  document.addEventListener("click", (event) => {
+    if (!fileToolsMenu.hidden && !event.target.closest(".file-tools-wrap")) {
+      setFileToolsMenuOpen(false);
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !fileToolsMenu.hidden) {
+      setFileToolsMenuOpen(false);
+      fileToolsToggle.focus();
+    }
+  });
+}
 
 async function uploadDocument(file) {
   const form = new FormData();
