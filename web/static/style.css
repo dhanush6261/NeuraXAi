@@ -379,7 +379,6 @@ body {
 
 
 #memory-panel-btn,
-#pdf-picker-btn,
 #clear-memory-btn,
 .memory-row button {
   border: 0;
@@ -387,7 +386,7 @@ body {
   cursor: pointer;
 }
 
-#memory-panel-btn, #pdf-picker-btn {
+#memory-panel-btn {
   width: 100%;
   margin-top: 8px;
   padding: 8px;

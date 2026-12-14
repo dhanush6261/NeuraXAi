@@ -24,11 +24,11 @@ const uploadLabel = document.getElementById("upload-label");
 const uploadStatus = document.getElementById("upload-status");
 const pdfTableStatus = document.getElementById("pdf-table-status");
 const pdfPicker = document.getElementById("pdf-picker");
-const pdfPickerButton = document.getElementById("pdf-picker-btn");
 const cleanPicker = document.getElementById("clean-picker");
 const fileToolsToggle = document.getElementById("composer-plus-btn");
 const fileToolsMenu = document.getElementById("file-tools-menu");
 let selectedUpload = null;
+let pdfConverting = false;
 
 function renderUploadStatus(message = "") {
   uploadStatus.replaceChildren();
@@ -99,8 +99,8 @@ async function cleanSpreadsheet(filename = selectedUpload, file = null) {
 }
 
 async function convertPdfTables(filename, file) {
-  if (pdfPickerButton.disabled) return;
-  pdfPickerButton.disabled = true;
+  if (pdfConverting) return;
+  pdfConverting = true;
   const saveResult = memoryToggle.checked;
   pdfTableStatus.textContent = "Converting PDF tables…";
   try {
@@ -124,11 +124,10 @@ async function convertPdfTables(filename, file) {
   } catch (error) {
     pdfTableStatus.textContent = error.message || "Could not convert PDF tables.";
   } finally {
-    pdfPickerButton.disabled = false;
+    pdfConverting = false;
   }
 }
 
-pdfPickerButton.addEventListener("click", () => pdfPicker.click());
 pdfPicker.addEventListener("change", () => {
   const [file] = pdfPicker.files;
   pdfPicker.value = "";
