@@ -20,6 +20,7 @@ const searchInput = document.getElementById("session-search-input");
 const clearSearchButton = document.getElementById("clear-session-search");
 const searchResults = document.getElementById("search-results");
 const uploadInput = document.getElementById("upload-input");
+const uploadLabel = document.getElementById("upload-label");
 const uploadStatus = document.getElementById("upload-status");
 const pdfTableStatus = document.getElementById("pdf-table-status");
 const pdfPicker = document.getElementById("pdf-picker");
@@ -32,7 +33,13 @@ let selectedUpload = null;
 function renderUploadStatus(message = "") {
   uploadStatus.replaceChildren();
   pdfTableStatus.replaceChildren();
-  if (!selectedUpload) { uploadStatus.textContent = message; return; }
+  if (!selectedUpload) {
+    if (uploadLabel) uploadLabel.textContent = "Upload document";
+    uploadStatus.textContent = message;
+    return;
+  }
+  const ext = selectedUpload.includes(".") ? selectedUpload.split(".").pop().toUpperCase() : "FILE";
+  if (uploadLabel) uploadLabel.textContent = `Change ${ext} file`;
   const filenameLabel = document.createElement("span");
   filenameLabel.className = "upload-filename";
   filenameLabel.textContent = `File: ${selectedUpload}`;
@@ -71,7 +78,11 @@ async function cleanSpreadsheet(filename = selectedUpload, file = null) {
   const saveResult = memoryToggle.checked;
   pdfTableStatus.textContent = "Cleaning spreadsheet…";
   try {
-    if (file) filename = (await uploadDocument(file)).name;
+    if (file) {
+      filename = (await uploadDocument(file)).name;
+      selectedUpload = filename;
+      renderUploadStatus();
+    }
     const result = await requestJSON("/clean", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -93,7 +104,11 @@ async function convertPdfTables(filename, file) {
   const saveResult = memoryToggle.checked;
   pdfTableStatus.textContent = "Converting PDF tables…";
   try {
-    if (file) filename = (await uploadDocument(file)).name;
+    if (file) {
+      filename = (await uploadDocument(file)).name;
+      selectedUpload = filename;
+      renderUploadStatus();
+    }
     const result = await requestJSON("/pdf-tables", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

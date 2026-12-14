@@ -26,7 +26,9 @@ class FrontendUploadContractTests(unittest.TestCase):
         self.assertIn('data-file-action="clean"', page)
         self.assertIn('data-file-action="upload"', page)
         self.assertIn('id="clean-picker"', page)
+        self.assertIn('id="upload-label"', page)
         self.assertIn('setFileToolsMenuOpen', script)
+        self.assertIn('Change ${ext} file', script)
 
 
 if __name__ == "__main__":
