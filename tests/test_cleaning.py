@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+import zipfile
 
 from openpyxl import Workbook, load_workbook
 
@@ -87,6 +88,16 @@ class CleaningTests(unittest.TestCase):
         save_upload(name, b"x\n1\n")
         result = self.client.post("/clean", json={"upload": name, "create_chat": True, "memory": True}).get_json()
         self.assertRegex(result["filename"], r"^items-cleaned-[0-9a-f]{32}\.csv$")
+
+    def test_oversized_uncompressed_xlsx_is_rejected_by_clean_file(self):
+        bomb = Path(self.temp.name) / "bomb.xlsx"
+        output = Path(self.temp.name) / "clean.xlsx"
+        with zipfile.ZipFile(bomb, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("xl/sheet1.xml", b"B" * 4096)
+        with mock.patch.object(config, "MAX_ARCHIVE_UNCOMPRESSED_BYTES", 1024):
+            with self.assertRaisesRegex(ValueError, "uncompressed size exceeds"):
+                clean_file(bomb, output)
+        self.assertFalse(output.exists())
 
 
 if __name__ == "__main__":

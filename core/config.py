@@ -122,6 +122,13 @@ MAX_IMPORT_BYTES = _read(
 MAX_UPLOAD_BYTES = _read(
     "NEURAXAI_MAX_UPLOAD_BYTES", 30 * 1024 * 1024, lambda value: _positive(int(value))
 )
+# Bound uncompressed .xlsx/.docx zip expansion before openpyxl/python-docx loads it.
+MAX_ARCHIVE_UNCOMPRESSED_BYTES = _read(
+    "NEURAXAI_MAX_ARCHIVE_UNCOMPRESSED_BYTES", 100 * 1024 * 1024, lambda value: _positive(int(value))
+)
+MAX_ARCHIVE_ENTRIES = _read(
+    "NEURAXAI_MAX_ARCHIVE_ENTRIES", 10000, lambda value: _positive(int(value))
+)
 # Uploaded documents consume only part of the model context so the system
 # rules, the user's request, and a useful reply always remain available.
 MAX_UPLOAD_TEXT_TOKENS = _read(
