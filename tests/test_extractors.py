@@ -3,12 +3,15 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
+import zipfile
 
 from docx import Document
 from openpyxl import Workbook
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
+from core import config
 from tools.extractors import extract_document
 
 
@@ -74,6 +77,23 @@ class DocumentExtractorTests(unittest.TestCase):
         corrupt.write_bytes(b"not a document")
         with self.assertRaisesRegex(ValueError, "could not extract DOCX text"):
             extract_document(corrupt)
+
+    def test_oversized_uncompressed_xlsx_is_rejected_before_parsing(self):
+        bomb = self.folder / "bomb.xlsx"
+        with zipfile.ZipFile(bomb, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("xl/sharedStrings.xml", b"A" * 4096)
+        with mock.patch.object(config, "MAX_ARCHIVE_UNCOMPRESSED_BYTES", 1024):
+            with self.assertRaisesRegex(ValueError, "uncompressed size exceeds"):
+                extract_document(bomb)
+
+    def test_excessive_archive_entries_docx_is_rejected_before_parsing(self):
+        many = self.folder / "many.docx"
+        with zipfile.ZipFile(many, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for index in range(10):
+                archive.writestr(f"word/part_{index}.xml", b"<p/>")
+        with mock.patch.object(config, "MAX_ARCHIVE_ENTRIES", 5):
+            with self.assertRaisesRegex(ValueError, "maximum allowed entries"):
+                extract_document(many)
 
 
 if __name__ == "__main__":

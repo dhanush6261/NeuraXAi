@@ -4,6 +4,8 @@ import csv
 
 from openpyxl import load_workbook
 
+from tools.extractors import validate_zip_archive
+
 
 def _is_empty(row):
     return not row or all(value is None or (isinstance(value, str) and not value.strip()) for value in row)
@@ -40,6 +42,7 @@ def clean_file(source, destination, columns=None):
         return {"sheets": [{"sheet": "CSV", **report}], **report}
     if suffix != ".xlsx":
         raise ValueError("choose a CSV or XLSX upload to clean")
+    validate_zip_archive(source)
     workbook = load_workbook(source)
     reports = []
     totals = {"input_rows": 0, "output_rows": 0, "empty_rows_removed": 0, "duplicate_rows_removed": 0}
