@@ -194,7 +194,8 @@ uploadInput.addEventListener("change", async () => {
     const body = await uploadDocument(file);
     selectedUpload = body.name;
     renderUploadStatus();
-    pdfTableStatus.textContent = "File ready — ask a question or type \"Summarize this file\".";
+    pdfTableStatus.textContent = "File ready — press Send or type your own question.";
+    if (!input.value.trim()) input.value = "Summarize this file";
     input.focus();
   } catch (error) { selectedUpload = null; renderUploadStatus(error.message || "Could not upload file."); }
 });
