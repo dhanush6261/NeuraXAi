@@ -3,8 +3,8 @@
 **Maintainer:** M. Dhanush  
 **Repository:** <https://github.com/dhanush6261/NeuraXAi>  
 **Default Branch:** `main`  
-**Verified Tags:** `v0.3.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`  
-**Current Development:** Stage 9 (`v0.9.0` RAG & Knowledge Base implemented on `main`; `v0.9.0` release tag pending)  
+**Verified Tags:** `v0.3.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`  
+**Current Development:** Stage 10 (`v0.10.0` Real-time Internet Intelligence + Waitress WSGI implemented on `main`; `v0.10.0` tag pending)  
 **Target Milestone:** `v1.0.0`
 
 ---
@@ -24,6 +24,8 @@ Key implemented capabilities through Stage 8:
 - **Safety Core & Local Tools:** Tiered policy (`T0`–`T3`), allowlisted path validation, single-use `T2` approval gate, JSONL audit log, deterministic routing for calculator/date/time/units/system info/approved folder listing/text counts, and opt-in constrained JSON model tool calls.
 - **Document & File Processing:** Sandboxed uploads (`.csv`, `.txt`, `.pdf`, `.xlsx`, `.docx`), zip-archive decompression limits, bounded text extraction, PDF table extraction to `.xlsx`, and CSV/XLSX blank-and-duplicate row cleaning.
 - **Local RAG & Knowledge Base (Stage 9):** Token-budgeted chunking, SQLite schema `v5` (`kb_documents`, `kb_chunks`, `kb_chunks_fts`), Ollama embeddings (`nomic-embed-text`) with hybrid cosine + FTS5 retrieval (graceful FTS5 fallback when embeddings are offline), cited `[Source: filename, chunk #]` `/chat` context, and `Use KB` / `Index to KB` UI controls.
+- **Real-time Internet Intelligence (Stage 10, Opt-In):** SSRF-safe network guard (`safety/net.py`), bounded `web_fetch` and `web_search` tools, `POST /web/search`, `use_web` cited `[WEB:#]` chat context, and `Web Search` UI toggle (disabled by default via `NEURAXAI_WEB_ENABLED=false` to preserve local-first privacy).
+- **Production Serving:** Waitress WSGI server (`waitress`), `NEURAXAI_PORT` validation, pre-flight port-conflict guard, and privacy-safe `X-Request-ID` request logging.
 
 ---
 
@@ -38,11 +40,12 @@ Key implemented capabilities through Stage 8:
 | **Stage 6 (`v0.6.0`)** | Tagged (`v0.6.0`) | Multi-model engine, selector, fallback, hardware, metrics, routing, eval |
 | **Stage 7 (`v0.7.0`)** | Tagged (`v0.7.0`) | Safety core, deterministic tools, guarded model tool calls |
 | **Stage 8 (`v0.8.0`)** | Tagged & Released (`v0.8.0`) | File processing, archive limits, CI gates, SQLite WAL & backup/restore |
-| **Stage 9 (`v0.9.0`)** | **Not yet tagged** | RAG & Knowledge Base implemented on `main` (Tasks 37–40); `v0.9.0` tag pending |
-| **Stages 10–20** | Planned | Roadmap-level in `tasks/plan.md` |
+| **Stage 9 (`v0.9.0`)** | Tagged & Released (`v0.9.0`) | RAG & Knowledge Base (Tasks 37–40) |
+| **Stage 10 (`v0.10.0`)** | **Not yet tagged** | Real-time Internet Intelligence (Tasks 41–43) + Waitress WSGI |
+| **Stages 11–20** | Planned | Roadmap-level in `tasks/plan.md` |
 
 > [!NOTE]
-> `v0.9.0` is **not** tagged or released yet. All Stage 9 unit and retrieval eval tests pass on `main`; live `nomic-embed-text` Ollama verification and production WSGI packaging remain pending.
+> `v0.10.0` is **not** tagged or released yet. All Stage 10 unit/security checks pass with mocked HTTP; live DuckDuckGo/web integration remains opt-in behind `NEURAXAI_WEB_ENABLED=true`.
 
 ---
 
@@ -206,6 +209,7 @@ NeuraXAi/
 ├── safety/
 │   ├── approval.py             # Single-use expiring approval gate for T2 actions
 │   ├── audit.py                # JSONL audit log writer/reader
+│   ├── net.py                  # SSRF-safe URL and public IP validator
 │   ├── paths.py                # Allowlist path validator (rejects .., UNC, symlink escapes)
 │   └── policy.py               # Safety tiers T0–T3 and authorization checks
 ├── tools/
@@ -219,7 +223,9 @@ NeuraXAi/
 │   ├── registry.py             # MCP-shaped tool definitions
 │   ├── system_info.py          # Hardware summary tool
 │   ├── text_tools.py           # Word and line counter
-│   └── units.py                # Unit conversion tool
+│   ├── units.py                # Unit conversion tool
+│   ├── web_fetch.py            # Bounded HTTP/HTTPS page fetcher and HTML text extractor
+│   └── web_search.py           # Bounded DuckDuckGo HTML search and [WEB:#] formatter
 ├── eval/
 │   ├── checks.py               # Automated response checks
 │   ├── prompts.jsonl           # Core English/Telugu/format/safety evaluation prompts
@@ -242,7 +248,7 @@ NeuraXAi/
 
 ---
 
-## 6. Implemented Features Through Stage 9
+## 6. Implemented Features Through Stage 10
 
 | Stage | Feature | Evidence-Based Status |
 |---|---|---|
@@ -268,6 +274,9 @@ NeuraXAi/
 | **Stage 9** | Ollama `/api/embed` & hybrid cosine + FTS5 retrieval | Implemented and automatically tested (`test_rag_kb.py`) |
 | **Stage 9** | `/kb/documents`, `/kb/query` & cited `use_kb` `/chat` | Implemented and automatically tested (`test_rag_routes.py`) |
 | **Stage 9** | UI `Use KB` / `Index to KB` controls & RAG eval | Implemented and automatically tested (`test_frontend_rag_contract.py`, `test_rag_eval.py`) |
+| **Stage 10** | SSRF network guard & bounded `web_fetch` tool | Implemented and automatically tested (`test_web_fetch.py`) |
+| **Stage 10** | `web_search` tool, `/web/search` & cited `use_web` `/chat` | Implemented and automatically tested (`test_web_search.py`) |
+| **Stage 10** | `Web Search` UI toggle (opt-in) | Implemented and automatically tested (`test_frontend_web_contract.py`) |
 | **Stage 16+** | Scanned PDF OCR, invoice-specific extraction, batch jobs | **Not implemented** (planned in later stages) |
 
 ---
@@ -338,7 +347,12 @@ Open <http://127.0.0.1:5000> in your browser. Press `Ctrl+C` in the terminal to 
 | `NEURAXAI_MAX_UPLOAD_TEXT_TOKENS` | `1024` | Maximum extracted document tokens injected into `/chat` |
 | `NEURAXAI_MAX_ARCHIVE_UNCOMPRESSED_BYTES` | `104857600` (100 MiB) | Maximum uncompressed `.xlsx`/`.docx` archive size |
 | `NEURAXAI_MAX_ARCHIVE_ENTRIES` | `10000` | Maximum zip entries allowed in `.xlsx`/`.docx` archives |
-| `NEURAXAI_DEBUG` | `False` | Flask debug flag (`1`/`true`/`yes` or `0`/`false`/`no`) |
+| `NEURAXAI_DEBUG` | `False` | Flask debug flag (`1`/`true`/`yes` or `0`/`false`/`no`; Waitress WSGI runs when `False`) |
+| `NEURAXAI_PORT` | `5000` | Server port (`1–65535`) on `127.0.0.1` |
+| `NEURAXAI_WEB_ENABLED` | `False` | Enable opt-in Stage 10 web search & `web_fetch` tools |
+| `NEURAXAI_WEB_FETCH_TIMEOUT` | `10.0` | Positive HTTP timeout in seconds for web tools |
+| `NEURAXAI_WEB_MAX_BYTES` | `1048576` | Max bytes (1 MiB) read per fetched web page |
+| `NEURAXAI_WEB_MAX_CHARS` | `6000` | Max extracted text characters returned by `web_fetch` |
 | `NEURAXAI_DATA_DIR` | `<project root>/data` | Local data directory (resolved relative to project root) |
 
 ### Troubleshooting
@@ -399,6 +413,7 @@ All endpoints bind to `127.0.0.1` and have no authentication (single-user local 
 | `/kb/documents` | `GET`, `POST` | POST JSON `{upload}` | List indexed KB docs (`200`) or index uploaded file (`201`); `400`/`404` |
 | `/kb/documents/<id>` | `DELETE` | `id: int` | `204` on delete + FTS5/WAL cleanup; `404` if missing |
 | `/kb/query` | `POST` | JSON `{query, limit?}` (`1..20`) | `200 {results: [...]}` hybrid/FTS5 ranked chunks; `400` on invalid input |
+| `/web/search` | `POST` | JSON `{query, limit?}` (`1..10`) | `200 {query, results: [...]}` when `NEURAXAI_WEB_ENABLED=true`; `403` when disabled; `400`/`502` on error |
 
 ---
 
@@ -420,7 +435,7 @@ All endpoints bind to `127.0.0.1` and have no authentication (single-user local 
 - **Hardware Performance:** CPU-only systems (e.g., 8 cores, 11.8 GB RAM) experience slower token generation and higher latency on larger models.
 - **Context & Extraction Caps:** Uploaded documents are truncated to `MAX_UPLOAD_TEXT_TOKENS` (default `1024`) when sent to `/chat`, so large files are not read in full.
 - **PDF & OCR Limits:** `pdfplumber` uses default table extraction and may miss borderless or complex multi-column invoice layouts; scanned/image-only PDFs are rejected (`OCR comes in Stage 16`).
-- **Concurrency & Serving:** `app.py` currently uses Flask's built-in development server (a production WSGI server such as Waitress is scheduled for packaging), and SQLite in WAL mode still permits one writer at a time (mitigated by `busy_timeout = 5000` and `_WRITE_LOCK`).
+- **Concurrency & Serving:** `app.py` serves via Waitress WSGI (`threads=8`) by default with a pre-flight port-conflict check, and SQLite in WAL mode permits one writer at a time (mitigated by `busy_timeout = 5000` and `_WRITE_LOCK`).
 - **Storage Lifecycle:** `data/uploads/` and `data/outputs/` do not auto-expire; users must delete unneeded files manually.
 
 ---

@@ -7,6 +7,8 @@ const suggestionsKey = "neuraxai.suggestions";
 const suggestionsToggle = document.getElementById("suggestions-toggle");
 const kbKey = "neuraxai.use_kb";
 const kbToggle = document.getElementById("kb-toggle");
+const webKey = "neuraxai.use_web";
+const webToggle = document.getElementById("web-toggle");
 const modelSelect = document.getElementById("model-select");
 const modelKey = "neuraxai-model";
 const modelSystem = document.getElementById("model-system");
@@ -230,6 +232,7 @@ try {
   memoryToggle.checked = localStorage.getItem(memoryKey) !== "false";
   suggestionsToggle.checked = localStorage.getItem(suggestionsKey) !== "false";
   if (kbToggle) kbToggle.checked = localStorage.getItem(kbKey) === "true";
+  if (webToggle) webToggle.checked = localStorage.getItem(webKey) === "true";
 } catch {
   // Keep the HTML default when storage is unavailable.
 }
@@ -237,6 +240,11 @@ try {
 if (kbToggle) {
   kbToggle.addEventListener("change", () => {
     try { localStorage.setItem(kbKey, String(kbToggle.checked)); } catch {}
+  });
+}
+if (webToggle) {
+  webToggle.addEventListener("change", () => {
+    try { localStorage.setItem(webKey, String(webToggle.checked)); } catch {}
   });
 }
 
@@ -747,6 +755,7 @@ async function sendMessage() {
         message: msg,
         memory: memoryToggle.checked,
         ...(kbToggle?.checked ? { use_kb: true } : {}),
+        ...(webToggle?.checked ? { use_web: true } : {}),
         // Until the model list loads (or if it can't), let the server use its default model.
         ...(!modelSelect.disabled && modelSelect.value ? { model: modelSelect.value } : {}),
         // Before sessions load, let the server use its default chat.
