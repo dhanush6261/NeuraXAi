@@ -1,545 +1,431 @@
-# NeuraXAi — Personal Local AI Assistant
+# NeuraXAi — Personal Local-First AI Assistant
 
-**Developer:** M. Dhanush  
-**Domain:** Artificial Intelligence / Generative AI / Software Engineering  
-**Existing baseline:** v0.3.0 | **Current development:** post-v0.4 work on `main` (target-device acceptance pending)  
-**Target release:** v1.0.0
+**Maintainer:** M. Dhanush  
+**Repository:** <https://github.com/dhanush6261/NeuraXAi>  
+**Default Branch:** `main`  
+**Verified Tags:** `v0.3.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`  
+**Current Development:** Stage 8 (`v0.8.0` implementation on `main`; final Checkpoint E acceptance and release tag pending)  
+**Target Milestone:** `v1.0.0`
 
-## Table of contents
+---
 
-- [Project overview](#project-overview)
-- [Objectives](#objectives)
-- [Technology stack](#technology-stack)
-- [Development process](#development-process)
-- [Version history](#version-history)
-- [Architecture and flowcharts](#architecture-and-flowcharts)
-- [Project structure](#project-structure)
-- [Installation and setup](#installation-and-setup)
-- [Upgrade from v0.3.0](#upgrade-from-v030)
-- [Usage and testing](#usage-and-testing)
-- [Memory and API](#memory-and-api)
-- [Known limitations](#known-limitations)
-- [Development roadmap](#development-roadmap)
-- [Security and troubleshooting](#security-and-troubleshooting)
+## 1. Project Overview
 
-## Project overview
+NeuraXAi is a local-first AI assistant built with Python, Flask, HTML/CSS/JavaScript, SQLite, and local Ollama models. Once Python dependencies and at least one Ollama model are installed, core chat, memory, deterministic tools, and document processing run locally on `127.0.0.1` without cloud AI APIs or internet access.
 
-NeuraXAi is a personal, local-first AI assistant built with Python, Flask, HTML, CSS, JavaScript and Ollama. It integrates Microsoft's pre-trained Phi-3 Mini language model to generate conversational responses on the user's computer. Once the dependencies and model are installed, basic conversations do not require a cloud AI API or internet access.
+NeuraXAi is an application layer built around pre-trained local models (such as `phi3:mini`, `qwen3.5:4b`, and `qwen2.5-coder:3b`) via Ollama—it is **not** a newly trained foundation model.
 
-The application combines a web chat interface, HTTP response streaming, language detection, system prompts and local SQLite-backed memory. It supports separate chat sessions, search, backup/restore, rolling summaries and approval-only memory suggestions. The long-term goal is to evolve this conversational assistant into a permission-controlled AI agent capable of using tools, processing documents and executing productivity workflows.
+Key implemented capabilities through Stage 8:
 
-NeuraXAi is an application built around an existing model, not a newly trained foundation model. Development includes AI-assisted coding, integration, debugging and testing.
+- **Conversational AI & Streaming:** Plain-text HTTP streaming from Ollama `/api/chat`, client-side abort/stop handling, and DOM-safe response rendering with fenced code copy.
+- **Language & Deterministic Intents:** English, Telugu Unicode, and heuristic Roman Telugu detection; zero-LLM shortcuts for greetings, farewells, thanks, identity, and name capture.
+- **Persistent SQLite Memory:** Multi-session chats, structured personal facts, FTS5 full-text search, JSON backup export/import (preview/merge/replace), rolling session summaries, and approval-only memory suggestions.
+- **Multi-Model Engine:** Provider-neutral engine interface (`engines/base.py`) with Ollama adapter, installed model selector, first-token fallback, hardware detection (`CPU`/RAM/NVIDIA GPU), privacy-safe latency metrics, opt-in rule-based routing, and evaluation runner.
+- **Safety Core & Local Tools:** Tiered policy (`T0`–`T3`), allowlisted path validation, single-use `T2` approval gate, JSONL audit log, deterministic routing for calculator/date/time/units/system info/approved folder listing/text counts, and opt-in constrained JSON model tool calls.
+- **Document & File Processing:** Sandboxed uploads (`.csv`, `.txt`, `.pdf`, `.xlsx`, `.docx`), zip-archive decompression limits, bounded text extraction, PDF table extraction to `.xlsx`, CSV/XLSX blank-and-duplicate row cleaning, and a composer `+` file-tools menu.
 
-## Objectives
+---
 
-- Provide a customizable local AI assistant with English and Telugu support.
-- Keep personal memory on the local computer and provide control over its use.
-- Reduce dependence on paid cloud AI APIs for basic conversations.
-- Learn practical software engineering, backend/frontend integration and AI application development.
-- Eventually support document processing, coding, personal productivity and freelance workflows with human verification.
+## 2. Current Version and Development Status
 
-## Technology stack
-
-| Component | Technology | Purpose |
+| Milestone | Tag Status | Implementation & Verification Status |
 |---|---|---|
-| Language | Python | Backend and application logic |
-| Web framework | Flask | HTTP routes and streaming responses |
-| Frontend | HTML, CSS, JavaScript | Chat interface and interaction |
-| Local runtime | Ollama | Run pre-trained models locally |
-| Default model | `phi3:mini` | Natural language generation |
-| HTTP client | Requests | Communicate with Ollama |
-| Storage | SQLite (`sqlite3`) | Local facts, chat sessions, search index and summaries; imports legacy JSON once |
-| Testing | Python unittest | Backend regression tests in v0.4.0 |
-| IDE | Visual Studio Code | Development and debugging |
+| **Stage 1–2 (`v0.1.0`–`v0.2.0`)** | Reconstructed history (no tags) | Historical foundation milestones |
+| **Stage 3 (`v0.3.0`)** | Tagged (`v0.3.0`) | Initial web-based local assistant baseline |
+| **Stage 4 (`v0.4.0`)** | No `v0.4.0` tag | Implemented and covered by automated CI tests |
+| **Stage 5 (`v0.5.0`)** | Tagged (`v0.5.0`) | SQLite memory, sessions, search, export/import, summaries, suggestions |
+| **Stage 6 (`v0.6.0`)** | Tagged (`v0.6.0`) | Multi-model engine, selector, fallback, hardware, metrics, routing, eval |
+| **Stage 7 (`v0.7.0`)** | Tagged (`v0.7.0`) | Safety core, deterministic tools, guarded model tool calls |
+| **Stage 8 (`v0.8.0`)** | **Not yet tagged** | Implemented on `main`; automated tests pass, Checkpoint E manual checks partially complete |
+| **Stages 9–20** | Planned | Roadmap-level in `tasks/plan.md` (Stage 9 RAG begins after Stage 8 sign-off and hardening) |
 
-## Development process
+> [!NOTE]
+> `v0.8.0` is **not** officially released or tagged yet. Automated unit tests verify route contracts and synthetic fixtures, while full real-document acceptance and production hardening (CI lint/security, SQLite WAL/restore drills, production WSGI) remain tracked separately.
 
-1. Define the requirements for a personal local assistant.
-2. Set up Python, VS Code and Ollama.
-3. Download and run Phi-3 Mini; integrate its local HTTP API using Python.
-4. Create conversational logic and system instructions for the NeuraXAi identity.
-5. Implement local personal facts and conversation history, later migrated from JSON to SQLite.
-6. Add English/Telugu language detection and response formatting instructions.
-7. Build the Flask backend and browser-based chat interface.
-8. Stream model output to the browser; add scrolling, stop and code-copy controls.
-9. Review the v0.3.0 source and identify privacy, reliability and usability defects.
-10. Prepare the v0.4.0 stability update with modular language/intent logic and regression tests.
-11. Validate the update on the target laptop before declaring it stable.
-12. Add sessions, search, backup/restore, summaries and approval-only suggested memories; continue with model evaluation, tools, retrieval and automation in later releases.
+---
 
-## Version history
+## 3. Technology Stack
 
-The v0.1.0 and v0.2.0 entries are reconstructed development milestones based on the earlier project progression, not verified historical Git tags or release snapshots. The exact feature introduction dates are unavailable. v0.3.0 is the supplied baseline source. The v0.4.0 milestone has automated CI coverage, while target-device acceptance and its historical release tag remain pending; current `main` also contains later Stage 5 work.
+Verified directly from `requirements.txt`, `.github/workflows/ci.yml`, and source modules:
 
-### v0.1.0 — Foundation and local AI (reconstructed)
-
-- Python project setup and basic command-line conversation workflow.
-- Ollama installation and local model integration.
-- Basic user input and generated responses.
-- Initial application structure and assistant behavior.
-
-### v0.2.0 — Memory and conversational behavior (reconstructed)
-
-- Early personal information storage and retrieval.
-- Conversation memory and greeting shortcuts.
-- Early English/Telugu response handling and prompt customization.
-- Improvements to conversational behavior before the web-based baseline.
-
-### v0.3.0 — Web-based local assistant (existing baseline)
-
-- Flask `/` and `/chat` routes; HTML/CSS/JavaScript chat interface.
-- Ollama `/api/generate` integration with Phi-3 Mini and streaming.
-- JSON facts and recent conversation history; name capture and retrieval.
-- Telugu Unicode detection; English as the default.
-- Hi/hello/hey shortcuts and custom system prompt.
-- Bullet/paragraph instructions and a default three-line response limit.
-- Auto-growing input, automatic scrolling, stop button, basic code formatting and copy.
-- Partial memory control: backend accepts a memory flag, but the original UI has no toggle and the name lookup bypasses the flag.
-
-### v0.4.0 — Intelligence and stability (implemented; target-device acceptance pending)
-
-| Area | Change from v0.3.0 |
-|---|---|
-| Memory privacy | Name and history retrieval and saving respect the per-request memory flag; UI checkbox added |
-| Name extraction | Explicit name phrases support multi-word names; generic `I am` no longer triggers storage |
-| Storage | Project-relative absolute path, structure validation, process-local lock and atomic file replacement |
-| Language | Separate `language.py`; Telugu Unicode and keyword-based Roman Telugu detection |
-| Intent | Separate `intent.py`; greetings, thanks, farewell, identity and time-of-day greetings |
-| Prompts | More flexible detail and formatting instructions; uncertainty guidance |
-| Ollama | Configurable model, HTTP status checks, connect/read timeouts and stream error detection |
-| Backend | JSON input validation, request size limit, local binding and debug disabled |
-| Frontend | Safer DOM text rendering, fenced code copy, improved stop state and error display |
-| Tests | Five unittest cases covering homepage, memory-off lookup, name extraction, invalid input and mocked streaming |
-| Dependencies | Flask and Requests version ranges; README and gitignore included |
-
-GitHub Actions runs the automated suite on Ubuntu and Windows with Python 3.10 and 3.12. Live Ollama behavior, browser interaction and the target-device acceptance checklist still require manual validation.
-
-### Feature comparison
-
-| Feature | v0.3.0 | v0.4.0 source |
+| Component | Technology / Package | Purpose |
 |---|---|---|
-| Local chat and streaming | Implemented | Retained |
-| Name memory | Partial | Improved |
-| Memory toggle | Backend flag only | UI and backend |
-| Roman Telugu | Not supported | Heuristic support |
-| Greetings and identity | Basic | Expanded shortcuts |
-| Error handling | Limited | Improved |
-| Code rendering | Basic HTML formatter | Safe text and fenced code rendering |
-| General Markdown rendering | Basic formatting | Plain text outside code fences |
-| Automated tests | Not supplied | Five tests supplied |
-| PDF/Excel, RAG, web search, voice, agents | Not implemented | Planned |
+| Language | Python 3.10+ (CI: 3.10, 3.12) | Backend application, tools, safety, and tests |
+| Web Framework | `flask>=3.0,<4` | HTTP API routes, HTML template rendering, and response streaming |
+| HTTP Client | `requests>=2.31,<3` | Local Ollama HTTP API communication (`engines/ollama_engine.py`) |
+| Frontend | HTML, CSS, Vanilla JavaScript | Chat UI, session sidebar, memory panel, model selector, `+` file tools menu |
+| Local LLM Runtime | Ollama (`http://localhost:11434`) | Local model inference (`/api/chat`, `/api/tags`) |
+| Database | Python `sqlite3` (SQLite + FTS5) | Sessions, messages, facts, summaries, full-text search, model metrics |
+| System Hardware | `psutil>=5.9,<7` | CPU core count and RAM detection (`engines/hardware.py`) |
+| Time Zones | `tzdata>=2025.2,<2027` | IANA time-zone data for `zoneinfo` city time lookups |
+| PDF Text | `pypdf>=5.0,<7` | Text extraction and encrypted/scanned detection (`tools/extractors.py`) |
+| PDF Tables | `pdfplumber>=0.11,<1` | Table extraction from PDFs (`tools/pdf_tables.py`) |
+| Excel | `openpyxl>=3.1,<4` | Reading/cleaning `.xlsx` workbooks and writing formatted table exports |
+| Word | `python-docx>=1.1,<2` | Paragraph and table text extraction from `.docx` documents |
+| Testing & CI | `unittest`, GitHub Actions | Automated backend and frontend-contract test suite (Ubuntu & Windows) |
 
-## Architecture and flowcharts
+---
 
-### System architecture
+## 4. System Architecture
+
+### 4.1 Overall System Architecture
 
 ```mermaid
 flowchart TD
-    U[User] --> UI[Browser: HTML CSS JavaScript]
-    UI -->|POST /chat JSON| B[Flask backend]
-    B --> L[Language detection]
-    L --> I[Intent and shortcut detection]
-    I --> D{Direct response available?}
-    D -->|Yes| R[Response]
-    D -->|No| P[Build prompt]
-    M[(Local JSON memory)] -->|If memory enabled| P
-    S[System prompt] --> P
-    P --> C[Python LLM integration]
-    C --> O[Ollama local HTTP API]
-    O --> A[Phi-3 Mini]
-    A -->|Generated chunks| R
-    R -->|HTTP text streaming| UI
-    R -->|Completed turn if enabled| M
+    UI[Browser UI: index.html + app.js + style.css] -->|HTTP JSON / Multipart| API[Flask App: app.py]
+    API --> VAL[Request & Path Validation]
+    API --> LANG[core/language.py & core/intent.py]
+    API --> RTR[core/router.py]
+    RTR --> EXEC[tools/executor.py + safety/]
+    EXEC --> TOOLS[tools/: calc, time, units, files, extractors, pdf_tables, cleaning]
+    API --> MEM[core/memory.py + core/db.py + core/summary.py]
+    MEM --> DB[(SQLite: data/neuraxai.db)]
+    API --> ENG[engines/model_router.py + engines/ollama_engine.py]
+    ENG --> OLL[Local Ollama API: 127.0.0.1:11434]
+    ENG --> MET[engines/metrics.py]
+    API --> FS[core/files.py -> data/uploads & data/outputs]
 ```
 
-### Request lifecycle (v0.4.0)
+### 4.2 Chat Request Lifecycle (`POST /chat`)
 
 ```mermaid
 flowchart TD
-    A[Receive user message] --> B{Valid input?}
-    B -->|No| X[Return HTTP 400]
-    B -->|Yes| C[Detect language and intent]
-    C --> D{Name command or shortcut?}
-    D -->|Yes| E[Resolve direct reply; respect memory flag]
-    D -->|No| F{Memory enabled?}
-    F -->|Yes| G[Read recent history and saved name]
-    F -->|No| H[Build prompt without stored memory]
-    G --> H2[Build prompt with memory]
-    H --> I[Call Ollama]
-    H2 --> I
-    I --> J[Stream generated text]
-    E --> J2[Return direct text]
-    J --> K{Completed and memory enabled?}
-    J2 --> K
-    K -->|Yes| L[Save turn and optional name]
-    K -->|No| M[Finish without saving]
-    L --> M
+    A[POST /chat] --> B{Valid JSON, session_id, memory, length?}
+    B -->|No| ERR[Return 400 / 404 / 413 JSON]
+    B -->|Yes| C{Deterministic tool route?}
+    C -->|Yes| T[ToolExecutor -> Safety Policy + AuditLog]
+    T --> R1[Return plain-text tool output]
+    C -->|No| D{Language + Intent shortcut?}
+    D -->|Yes| R2[Return deterministic greeting/name/memory reply]
+    D -->|No| E[Load facts, summary & budgeted history if memory=true]
+    E --> F[Build role-tagged messages + optional untrusted upload text]
+    F --> G[Choose model + eager first token with fallback]
+    G -->|Error| E503[Return 503 JSON]
+    G -->|OK| H[Stream reply chunks + record latency metrics]
+    H --> I[Save turn & trigger background summary if memory=true]
 ```
 
-For example, when the user asks `Explain Python in bullet points`, JavaScript sends the message to Flask. The backend detects the language, checks for shortcuts, retrieves recent memory if enabled, and builds a prompt. Ollama generates text, Flask streams it to the browser, and the completed turn is saved if memory is enabled.
+### 4.3 Memory and Database Workflow
 
-## Project structure
+```mermaid
+flowchart LR
+    M[core/memory.py] --> DB[core/db.py]
+    DB --> S[(sessions)]
+    DB --> MSG[(messages + FTS5 message_search)]
+    DB --> F[(facts)]
+    DB --> SUM[(session_summaries)]
+    DB --> MET[(model_metrics)]
+    LEG[Legacy data/memory.json] -->|One-time import| DB
+    LEG -->|Renamed| BAK[data/memory.json.bak]
+    EXP[core/backup.py] <-->|Export / Preview / Merge / Replace| DB
+```
+
+### 4.4 Model Routing and Fallback
+
+```mermaid
+flowchart TD
+    REQ[Chat Request] --> SEL{Manual model selected?}
+    SEL -->|Yes| M1[Use selected model]
+    SEL -->|No| RT{ROUTING_ENABLED?}
+    RT -->|False| M2[Use config.MODEL]
+    RT -->|True| RULE[Match code / Telugu / default rule]
+    RULE --> M3[Candidate model]
+    M1 --> TRY[Request first token from OllamaEngine]
+    M2 --> TRY
+    M3 --> TRY
+    TRY -->|First token OK| STREAM[Stream remaining chunks]
+    TRY -->|Fails before first token| FB{Fallback model configured & different?}
+    FB -->|Yes| TRY2[Retry once with FALLBACK_MODEL + X-NeuraXAi-Fallback-Model header]
+    FB -->|No| FAIL[Return 503 JSON error]
+```
+
+### 4.5 Tool Execution and Approval Workflow
+
+```mermaid
+flowchart TD
+    CALL[Tool Call Request] --> REG[tools/registry.py: lookup & schema check]
+    REG --> POL[safety/policy.py: check tier T0-T3]
+    POL -->|T3| DENY[Blocked + AuditLog]
+    POL -->|T2 without token| GATE[safety/approval.py: require single-use token]
+    POL -->|T0 / T1 / Approved T2| PATH[safety/paths.py: allowlist & symlink check]
+    PATH --> RUN[Execute with timeout & per-turn call cap]
+    RUN --> AUD[safety/audit.py: append data/audit.jsonl]
+```
+
+### 4.6 File Upload and Processing Lifecycle
+
+```mermaid
+flowchart TD
+    UP[POST /upload] --> SAN[Sanitize filename, check suffix & MAX_UPLOAD_BYTES]
+    SAN --> SAVE[Exclusive write to data/uploads with UUID suffix on collision]
+    SAVE --> ACT{User Action}
+    ACT -->|Chat with upload| EXT[tools/extractors.py + zip guard -> cap to MAX_UPLOAD_TEXT_TOKENS]
+    EXT -->|Untrusted data block| CHAT[Included in /chat prompt]
+    ACT -->|POST /pdf-tables| PDF[tools/pdf_tables.py -> data/outputs/*.xlsx]
+    ACT -->|POST /clean| CLN[tools/cleaning.py + zip guard -> data/outputs/*-cleaned*.csv/xlsx]
+    PDF --> DL[GET /outputs/filename or DELETE]
+    CLN --> DL
+```
+
+---
+
+## 5. Repository Directory Structure
 
 ```text
 NeuraXAi/
-├── app.py
-├── requirements.txt
-├── README.md
+├── app.py                      # Flask routes, request size limits, tool registration, server entrypoint
+├── requirements.txt            # Pinned Python dependencies
+├── AGENTS.md                   # Repository workflow and governance rules
+├── CLAUDE.md                   # Reviewer role instructions
+├── .github/workflows/ci.yml    # GitHub Actions unittest matrix (Ubuntu/Windows, Python 3.10/3.12)
 ├── core/
-│   ├── backup.py             # JSON backup preview, merge and replace
-│   ├── chat.py               # streamed reply persistence
-│   ├── config.py             # environment-backed settings
-│   ├── db.py                 # SQLite schema and legacy JSON migration
-│   ├── facts.py              # structured facts and suggested-fact validation
-│   ├── llm.py                # Ollama chat client
-│   ├── memory.py             # sessions, messages, facts and search
-│   ├── prompt.py             # role-tagged prompt construction
-│   └── summary.py            # rolling session summaries
-├── data/
-│   └── neuraxai.db           # local runtime data; not distributed
+│   ├── backup.py               # JSON memory backup export, preview, merge, and replace
+│   ├── chat.py                 # Streamed reply persistence helper
+│   ├── config.py               # Environment-backed runtime configuration
+│   ├── db.py                   # SQLite schema, migrations, FTS5 index, legacy JSON migration
+│   ├── facts.py                # Structured fact commands and suggestion parsing
+│   ├── files.py                # Sandboxed upload/output paths, collision-safe saves, bounded extraction
+│   ├── intent.py               # Name capture and deterministic conversational shortcuts
+│   ├── language.py             # English, Telugu Unicode, and Roman Telugu detection
+│   ├── llm.py                  # Compatibility wrapper routing through engines/
+│   ├── memory.py               # Sessions, messages, facts, search, and summaries
+│   ├── prompt.py               # Role-tagged prompt builder with untrusted data boundaries
+│   ├── router.py               # Deterministic tool router and constrained tool-call parser
+│   ├── summary.py              # Rolling session summarization
+│   └── tokens.py               # Conservative token estimation
+├── engines/
+│   ├── base.py                 # Provider-neutral Engine interface
+│   ├── hardware.py             # CPU/RAM/GPU detection and model-fit recommendations
+│   ├── metrics.py              # Per-model latency/throughput recording and medians
+│   ├── model_registry.py       # Registry defaults merged with installed Ollama models
+│   ├── model_router.py         # Rule-based routing and first-token fallback
+│   └── ollama_engine.py        # Ollama /api/chat and /api/tags HTTP adapter
+├── safety/
+│   ├── approval.py             # Single-use expiring approval gate for T2 actions
+│   ├── audit.py                # JSONL audit log writer/reader
+│   ├── paths.py                # Allowlist path validator (rejects .., UNC, symlink escapes)
+│   └── policy.py               # Safety tiers T0–T3 and authorization checks
+├── tools/
+│   ├── calculator.py           # Safe AST arithmetic evaluator
+│   ├── cleaning.py             # CSV/XLSX blank & duplicate row cleaner with auto column widths
+│   ├── datetime_tool.py        # Local date/time and IANA city time lookup
+│   ├── executor.py             # Schema validation, policy/audit enforcement, timeout, call cap
+│   ├── extractors.py           # TXT/CSV/PDF/XLSX/DOCX extraction + zip-bomb archive guard
+│   ├── files.py                # Approved folder listing
+│   ├── pdf_tables.py           # PDF table extraction to formatted XLSX sheets
+│   ├── registry.py             # MCP-shaped tool definitions
+│   ├── system_info.py          # Hardware summary tool
+│   ├── text_tools.py           # Word and line counter
+│   └── units.py                # Unit conversion tool
+├── eval/
+│   ├── checks.py               # Automated response checks
+│   ├── prompts.jsonl           # Core English/Telugu/format/safety evaluation prompts
+│   ├── prompts_tools.jsonl     # Tool-selection evaluation prompts
+│   ├── run.py                  # Live evaluation runner
+│   └── results/                # Recorded baseline JSON outputs
 ├── web/
-│   ├── static/
-│   │   ├── app.js
-│   │   └── style.css
-│   └── templates/
-│       └── index.html
-├── tests/
-│   └── test_*.py             # backend and static frontend contracts
+│   ├── templates/index.html    # Main chat UI template
+│   └── static/
+│       ├── app.js              # Streaming, sessions, search, memory UI, composer + file tools menu
+│       └── style.css           # Application styling
+├── tests/                      # Unit tests and static frontend contracts
 └── tasks/
-    └── todo.md               # planned work; reviewer-maintained
+    ├── plan.md                 # 20-stage roadmap and defect history (read-only reference)
+    └── todo.md                 # Stage 4–8 task tracker (reviewer-maintained)
 ```
 
-| File | Responsibility |
-|---|---|
-| `app.py` | Flask routes, request validation, orchestration and streaming |
-| `core/llm.py` | Ollama API client |
-| `core/memory.py` | SQLite-backed sessions, messages, facts and search |
-| `core/db.py` | Schema initialization, migrations and legacy JSON backup |
-| `core/backup.py` | Preview, export and import local backups |
-| `core/summary.py` | Rolling summaries for long sessions |
-| `core/prompt.py` | Assistant identity, facts and role-tagged context |
-| `core/language.py` | Language detection |
-| `core/intent.py` | Name extraction and deterministic replies |
-| `web/templates/index.html` | Chat page and controls |
-| `web/static/app.js` | HTTP requests, rendering, scrolling, stop and copy |
-| `web/static/style.css` | Visual layout |
-| `tests/` | Route, migration, storage, prompt, streaming, session, search, backup and summary tests |
+**Runtime Data (gitignored in `data/`):** `data/neuraxai.db`, `data/uploads/`, `data/outputs/`, `data/audit.jsonl`, and optional `data/memory.json.bak`.
 
-Python generates `__pycache__` automatically; do not edit or commit it.
+---
 
-## Installation and setup
+## 6. Implemented Features Through Stage 8
+
+| Stage | Feature | Evidence-Based Status |
+|---|---|---|
+| **Stage 4** | Local AI chat & HTTP streaming | Implemented and automatically tested (`test_chat_routes.py`, `test_llm.py`) |
+| **Stage 4** | English, Telugu & Roman Telugu detection | Implemented and automatically tested (`test_language.py`) |
+| **Stage 4** | Deterministic greetings, identity & name capture | Implemented and automatically tested (`test_intent.py`, `test_chat_routes.py`) |
+| **Stage 4** | Memory toggle (ON/OFF) & request validation | Implemented and automatically tested (`test_memory_toggle.py`, `test_chat_routes.py`) |
+| **Stage 4** | Safe DOM streaming renderer & Stop/Error UI | Implemented and automatically tested (`test_frontend_safety.py`, `test_frontend_dom_contract.py`) |
+| **Stage 5** | SQLite storage & one-time JSON migration | Implemented and automatically tested (`test_db.py`, `test_memory.py`) |
+| **Stage 5** | Chat sessions & FTS5 search | Implemented and automatically tested (`test_sessions.py`, `test_search.py`); search manually checked |
+| **Stage 5** | Structured facts, memory dashboard & export/import | Implemented and automatically tested (`test_fact_commands.py`, `test_facts_api.py`, `test_export_import.py`); export manually checked |
+| **Stage 5** | Rolling summaries & approval-only suggestions | Implemented and automatically tested (`test_summary.py`, `test_suggested_memories.py`); full manual check pending |
+| **Stage 6** | Engine abstraction, model registry & UI selector | Implemented and automatically tested (`test_engines.py`, `test_ollama_engine.py`, `test_model_registry.py`, `test_models_api.py`); selector manually checked |
+| **Stage 6** | First-token fallback, hardware detection & metrics | Implemented and automatically tested (`test_fallback.py`, `test_hardware.py`, `test_stats.py`) |
+| **Stage 6** | Rule-based routing & evaluation runner | Implemented and automatically tested (`test_routing.py`, `test_eval_checks.py`, `test_eval_run.py`); opt-in (`ROUTING_ENABLED=False`) |
+| **Stage 7** | Safety tiers (`T0`–`T3`), path allowlist, `ApprovalGate` & `AuditLog` | Implemented and automatically tested (`test_safety.py`, `test_checkpoint_d.py`) |
+| **Stage 7** | Calculator, date/time/tz, units, system info, file list & text tools | Implemented and automatically tested (`test_calculator.py`, `test_time_tools.py`, `test_system_file_tools.py`, `test_router.py`) |
+| **Stage 7** | Guarded model-proposed tool calls | Implemented and automatically tested (`test_model_tool_calls.py`); opt-in (`MODEL_TOOL_CALLS_ENABLED=False`) |
+| **Stage 8** | Bounded uploads (`.csv`, `.txt`, `.pdf`, `.xlsx`, `.docx`) & zip guard | Implemented and automatically tested (`test_upload.py`, `test_extractors.py`); duplicate upload & DOCX summarize tested |
+| **Stage 8** | PDF table extraction to formatted `.xlsx` & downloads | Implemented and automatically tested (`test_pdf_tables.py`); synthetic & sample PDFs checked; full invoice visual audit pending |
+| **Stage 8** | CSV/XLSX blank & duplicate row cleaning | Implemented and automatically tested (`test_cleaning.py`); XLSX cleaning manually checked |
+| **Stage 8** | Composer `+` file-tools menu & dynamic upload label | Implemented and automatically tested (`test_frontend_upload_contract.py`); live browser UI verified |
+| **Stage 16+** | Scanned PDF OCR, invoice-specific extraction, batch jobs | **Not implemented** (planned in later stages) |
+
+---
+
+## 7. Installation and Configuration
 
 ### Prerequisites
 
-- Python 3.10+ for the updated project (3.12 recommended).
-- Ollama installed from <https://ollama.com/>.
-- Sufficient RAM and disk space for the local model; performance depends on hardware.
-- Internet access for initial downloads.
+- **Python 3.10+** (tested on Python 3.10 and 3.12).
+- **Ollama** installed from <https://ollama.com/>.
+- Supported OS: Windows (primary target) and Linux/macOS (covered by CI unit tests).
 
-### 1. Open the project folder
-
-In VS Code, select **File → Open Folder**, then open the extracted project directory. Open the integrated terminal.
-
-```powershell
-python --version
-ollama --version
-```
-
-### 2. Create a virtual environment (Windows PowerShell)
+### Setup (Windows PowerShell)
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### Setup (Linux / macOS)
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-If activation is blocked, use the environment's interpreter directly rather than changing system security policy:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe app.py
-```
-
-For Windows Command Prompt, activate with `.venv\Scripts\activate.bat`. For Linux/macOS, use `python3 -m venv .venv` followed by `source .venv/bin/activate`.
-
-### 3. Download and verify the model
+### Start Ollama & Pull a Model
 
 ```bash
 ollama pull phi3:mini
 ollama list
-ollama run phi3:mini
 ```
 
-Enter a test prompt, then type `/bye` to exit the interactive model session. If the Ollama service is not already running, start it in a separate terminal:
+If the Ollama background service is not running, start it with `ollama serve` (skip if port `11434` is already listening).
 
-```bash
-ollama serve
-```
-
-Do not start a second server if Ollama is already listening on port 11434.
-
-### 4. Run NeuraXAi
-
-```bash
-python app.py
-```
-
-Open <http://127.0.0.1:5000> in a browser. Keep the Flask terminal and Ollama service running. Press `Ctrl+C` in the Flask terminal to stop the application.
-
-### 5. Optional model and runtime configuration
-
-Set environment variables before starting Flask. NeuraXAi reads them at startup and logs a warning when an invalid value falls back to its default.
-NeuraXAi asks Ollama to skip the thinking step so thinking models such as qwen3.5 answer directly.
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `NEURAXAI_MODEL` | `phi3:mini` | Installed Ollama model tag |
-| `NEURAXAI_OLLAMA_URL` | `http://localhost:11434` | Base URL for Ollama |
-| `NEURAXAI_CONNECT_TIMEOUT` | `3.0` | Positive connection timeout in seconds, used starting in Task 6 |
-| `NEURAXAI_READ_TIMEOUT` | `120.0` | Positive read timeout in seconds, used starting in Task 6 |
-| `NEURAXAI_TEMPERATURE` | `0.7` | Sampling temperature from 0 to 2 inclusive |
-| `NEURAXAI_MAX_MESSAGE_CHARS` | `4000` | Positive message length limit in characters, used starting in Task 7 |
-| `NEURAXAI_DEBUG` | `False` | Flask debug flag, used starting in Task 7. Accepts `1`, `true`, or `yes` for ON and `0`, `false`, or `no` for OFF |
-| `NEURAXAI_NUM_CTX` | `4096` | Ollama context window in tokens, sent as `num_ctx`. `phi3:mini` is a 4k model; raise it for larger-context models if RAM allows |
-| `NEURAXAI_REPLY_TOKENS` | `1024` | Tokens of the window kept free for the reply. Chat history fills the rest, by an estimate that never undercounts (Telugu script counts about 3 tokens per character) |
-| `NEURAXAI_DATA_DIR` | `<project root>/data` | Directory for memory storage. Relative paths resolve against the project root |
+### Run NeuraXAi
 
 ```powershell
-$env:NEURAXAI_MODEL = "qwen3.5:4b"; python app.py
+.\.venv\Scripts\python.exe app.py
 ```
 
-## Upgrade from v0.3.0
+Open <http://127.0.0.1:5000> in your browser. Press `Ctrl+C` in the terminal to stop the server.
 
-1. Stop the old Flask application.
-2. Back up the entire existing `Local_AI_Agent` folder, including `data/memory.json`.
-3. Extract the v0.4.0 ZIP into a separate directory.
-4. Copy the existing `data/memory.json` into the new project's `data/` folder before starting it. The first time the app uses memory, it imports the file into `data/neuraxai.db` and keeps the original as `data/memory.json.bak`.
-5. Open the new project in VS Code and install its dependencies using a virtual environment.
-6. Verify Ollama and the model, run the automated tests, then start Flask.
-7. Complete the manual test checklist before switching permanently to the new version.
+### Environment Variables (`core/config.py`)
 
-## Usage and testing
-
-### Example prompts
-
-| Prompt | Expected behavior in v0.4.0 |
-|---|---|
-| `Hello` | Direct greeting |
-| `What is your name?` | NeuraXAi identity |
-| `My name is Alex Kumar` | Store full name if memory is on |
-| `What is my name?` | Retrieve saved name if enabled |
-| `I am a student` | Must not overwrite the saved name |
-| `Naa peru enti?` | Retrieve name using Roman Telugu shortcut |
-| `Python ante enti?` | Request Telugu response; model quality may vary |
-| `తెలుగులో AI గురించి చెప్పు` | Request Telugu response |
-| `Explain Python in detail` | Request detailed model response |
-| `Write Python hello world code` | Generate code; copy control if fenced |
-| `Thank you` / `Bye` / `Good night` | Direct conversational response |
-
-### Automated tests
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-The automated unittest suite covers Flask routes, SQLite migration/storage, sessions, search, backup/import, prompt construction, summaries and mocked Ollama streaming. GitHub Actions runs it on Ubuntu and Windows with Python 3.10 and 3.12. It does not replace real Ollama or browser acceptance testing.
-
-### Manual acceptance checklist
-
-- [ ] Homepage loads and sends messages.
-- [ ] Real Ollama response streams successfully.
-- [ ] Full name persists across application restart.
-- [ ] Memory OFF prevents name lookup, history retrieval and new writes.
-- [ ] Memory ON restores access to previously saved data.
-- [ ] English, Telugu and Roman Telugu examples behave acceptably.
-- [ ] Stop button cancels browser generation and allows a subsequent request.
-- [ ] Code copy works; HTML-like model output is displayed safely.
-- [ ] Ollama offline and invalid model errors are visible.
-- [ ] Existing memory survives the upgrade.
-- [ ] Automated tests pass on the target environment.
-
-### v0.5.0 / v0.6.0 release checks
-
-The Stage 5 and Stage 6 implementation is on `main`, but a release tag must
-wait for these target-laptop checks. They use real local data and Ollama, so
-the automated suite cannot replace them.
-
-- [ ] Upgrade a copy of a v0.4.0 `data/memory.json`; confirm that
-  `data/memory.json.bak` exists after the first start.
-- [ ] Create two chats, switch between them, search both, edit a fact, then
-  export, wipe and import the backup. Confirm that sessions, facts and
-  messages return while wipe-all leaves no readable data before the import.
-- [ ] Restart the app and confirm that the selected chat, saved facts and
-  memory switch still behave as expected.
-- [ ] Select two installed models from the Model dropdown, send one request
-  with each, then reload the page and confirm that the selection persists.
-- [ ] Check `http://127.0.0.1:5000/health` for the selected model and
-  `http://127.0.0.1:5000/stats` after several requests. No message text must
-  appear in the stats response.
-- [ ] Test a missing primary model with a configured fallback; confirm the UI
-  names the fallback model and that an already-started reply is never replaced.
-- [ ] Confirm the committed evaluation baselines: qwen3.5:4b scores 90% with
-  routing both OFF and ON; routing ON is slower, so it remains opt-in.
-
-## Memory and API
-
-Memory uses a local SQLite database (`data/neuraxai.db`) for facts, sessions, messages, search and summaries. On first use, a legacy `data/memory.json` is imported once and retained as `data/memory.json.bak`. The JSON below is the legacy import format:
-
-```json
-{
-  "facts": {"user_name": "Alex Kumar"},
-  "history": [
-    {"role": "user", "content": "Hello"},
-    {"role": "assistant", "content": "Hello! How can I help you?"}
-  ]
-}
-```
-
-The backend includes up to ten recent valid history entries from the selected chat session in its prompt, along with the saved name. Create and switch chats from the sidebar; the selected session is restored after a page reload. Deleting a chat removes only that chat's messages, not saved facts. This is not semantic retrieval or model training. Memory OFF applies to the submitted request and does not delete existing memory. The checkbox defaults to ON when the page reloads. The database is not encrypted.
-
-| Endpoint | Method | Purpose |
+| Variable | Default | Description |
 |---|---|---|
-| `/` | GET | Render chat page |
-| `/chat` | POST | Accept JSON message, memory flag and `session_id`; stream plain text |
-| `/sessions` | GET / POST | List chat sessions or create a new chat |
-| `/sessions/<id>/messages` | GET | Load one session's messages |
-| `/sessions/<id>` | DELETE | Delete one session and its messages |
-| `/search?q=<query>` | GET | Search saved messages |
-| `/facts` | GET / PUT / DELETE | List, edit or delete structured facts |
-| `/memory` | DELETE | Clear local sessions and facts |
-| `/memory/export` | GET | Download a local backup |
-| `/memory/import` | POST | Preview, merge or replace from a backup |
-| `/suggestions` | POST | Generate approval-only fact suggestions when memory is enabled |
-| `/suggestions/approve` | POST | Save one approved suggested fact |
-| `/models` | GET | List installed models with registry options |
-| `/health` | GET | Check Ollama reachability and a selected/default model |
-| `/system` | GET | Show local hardware and model-fit recommendations |
-| `/stats` | GET | Return privacy-safe per-model performance medians |
-| `http://127.0.0.1:11434/api/chat` | POST | Local Ollama chat generation |
+| `NEURAXAI_MODEL` | `phi3:mini` | Primary Ollama model tag |
+| `NEURAXAI_FALLBACK_MODEL` | `phi3:mini` | Fallback model used once if primary fails before first token |
+| `NEURAXAI_OLLAMA_URL` | `http://localhost:11434` | Ollama base HTTP/HTTPS URL |
+| `NEURAXAI_CONNECT_TIMEOUT` | `3.0` | Positive connect timeout in seconds |
+| `NEURAXAI_READ_TIMEOUT` | `120.0` | Positive read timeout in seconds |
+| `NEURAXAI_TEMPERATURE` | `0.7` | Sampling temperature (`0` to `2`) |
+| `NEURAXAI_ROUTING_ENABLED` | `False` | Enable opt-in rule-based model routing |
+| `NEURAXAI_ROUTING_CODE_MODEL` | `qwen3.5:4b` | Model used for code requests when routing is enabled |
+| `NEURAXAI_ROUTING_TELUGU_MODEL` | `qwen3.5:4b` | Model used for Telugu requests when routing is enabled |
+| `NEURAXAI_ROUTING_DEFAULT_MODEL` | `qwen3.5:4b` | Default model when routing is enabled |
+| `NEURAXAI_MODEL_TOOL_CALLS_ENABLED` | `False` | Enable opt-in constrained JSON model tool proposals |
+| `NEURAXAI_MAX_MESSAGE_CHARS` | `4000` | Maximum user message length in characters |
+| `NEURAXAI_NUM_CTX` | `4096` | Ollama `num_ctx` context window in tokens |
+| `NEURAXAI_REPLY_TOKENS` | `1024` | Tokens reserved from `NUM_CTX` for the model reply |
+| `NEURAXAI_MAX_IMPORT_BYTES` | `52428800` (50 MiB) | Maximum `/memory/import` request size |
+| `NEURAXAI_MAX_UPLOAD_BYTES` | `31457280` (30 MiB) | Maximum `/upload` file size |
+| `NEURAXAI_MAX_UPLOAD_TEXT_TOKENS` | `1024` | Maximum extracted document tokens injected into `/chat` |
+| `NEURAXAI_MAX_ARCHIVE_UNCOMPRESSED_BYTES` | `104857600` (100 MiB) | Maximum uncompressed `.xlsx`/`.docx` archive size |
+| `NEURAXAI_MAX_ARCHIVE_ENTRIES` | `10000` | Maximum zip entries allowed in `.xlsx`/`.docx` archives |
+| `NEURAXAI_DEBUG` | `False` | Flask debug flag (`1`/`true`/`yes` or `0`/`false`/`no`) |
+| `NEURAXAI_DATA_DIR` | `<project root>/data` | Local data directory (resolved relative to project root) |
 
-Test the Flask endpoint in a separate PowerShell terminal while the app is running:
+### Troubleshooting
 
-```powershell
-Invoke-RestMethod -Uri http://127.0.0.1:5000/chat -Method Post -ContentType 'application/json' -Body '{"message":"Hello","memory":false}'
-```
+- **Port `5000` timed out or stale UI:** Check `netstat -ano | findstr :5000` for an old `python.exe` process holding port `5000`, stop the stale PID, restart `app.py`, and hard-refresh (`Ctrl+Shift+R`).
+- **`Models unavailable` / `503 Ollama is not reachable`:** Start the Ollama app or `ollama serve` on port `11434`.
+- **`Scanned? OCR comes in Stage 16`:** Image-only PDFs contain no selectable text; OCR is not implemented yet.
 
-Linux/macOS example:
+---
 
-```bash
-curl -N http://127.0.0.1:5000/chat -H 'Content-Type: application/json' -d '{"message":"Hello","memory":false}'
-```
+## 8. Usage Documentation
 
-## Known limitations
+- **Basic Chat & Shortcuts:** Send `"Hello"`, `"What is your name?"`, `"Thank you"`, `"Bye"`, or `"Explain Python in detail"`.
+- **Memory Commands (when Memory is ON):**
+  - `"My name is Alex Kumar"` / `"What is my name?"` / `"Naa peru enti?"`
+  - `"Remember that I know Python and Flask"`, `"My goal is to become an AI Engineer"`, `"What skills do I have?"`, `"Remove cricket from my hobbies"`, `"Show all my saved memories"`.
+- **Deterministic Tool Prompts (`core/router.py` & `app.py`):**
+  - Calculator: `"Calculate 25% of 15000"` or `"calc (12 + 8) * 3"`
+  - Date & Time: `"What is the date?"`, `"What time is it?"`, `"What time is it in London?"`, `"ఈరోజు తేదీ ఏమిటి?"`, `"ఇప్పుడు సమయం ఎంత?"`
+  - Units: `"Convert 10 km to miles"` or `"10 km ని miles కి మార్చు"`
+  - System & Files: `"Show my laptop RAM"`, `"Show files in approved folder"`, `"Count words in hello world"`
+- **Document & File Tools (`+` menu next to message input):**
+  1. **Upload & Ask / Summarize:** Select `.pdf`, `.xlsx`, `.docx`, `.csv`, or `.txt`; the bottom upload button updates to `Change <EXT> file`, `"Summarize this file"` is pre-filled, and pressing Send queries the bounded extracted text.
+  2. **Convert PDF tables to Excel:** Select a `.pdf`; extracted tables open in a new chat with a downloadable `.xlsx` (one worksheet per table) and delete button.
+  3. **Clean Excel / CSV:** Select a `.csv` or `.xlsx`; removes completely blank rows and exact duplicate rows, creates a cleaned download in a new chat, and leaves the original upload unchanged.
 
-- Phi-3 Mini can generate inaccurate answers and may not follow every language or formatting instruction.
-- Roman Telugu detection is keyword-based, not a trained language classifier. Name extraction is heuristic and may misinterpret ambiguous phrases.
-- Browser Stop aborts the fetch; immediate cancellation of model computation is not guaranteed.
-- General Markdown rendering outside fenced code blocks is not implemented in the update.
-- SQLite history grows over time; sessions, search and rolling summaries exist, but semantic retrieval and multi-user isolation do not.
-- File locking is process-local; the storage design is intended for a single local application process.
-- No live web search, document upload, PDF/Excel tools, voice, tool execution or autonomous planning is implemented yet.
-- No authentication or production deployment configuration is supplied. Keep the service on localhost.
+---
 
-## Development roadmap
+## 9. API Documentation (`app.py`)
 
-The following stages and version numbers are proposed planning milestones, not commitments or measured completion percentages.
+All endpoints bind to `127.0.0.1` and have no authentication (single-user local mode).
 
-| Stage | Version | Scope | Status |
+| Endpoint | Method | Request / Parameters | Response & Error Behavior |
 |---|---|---|---|
-| 1 | v0.1.0 | Foundation | Reconstructed milestone |
-| 2 | v0.1–0.2 | Local LLM integration | Implemented in baseline |
-| 3 | v0.3.0 | Web UI and basic memory | Baseline implemented |
-| 4 | v0.4.0 | Intelligence and stability | Automated CI verified; target-device acceptance and historical tag pending |
-| 5 | v0.5.0 | Advanced memory and chat sessions | Implemented on `main`; target-laptop release checks and tag pending |
-| 6 | v0.6.0 | Multi-model AI engine, evaluation and routing | Implemented on `main`; target-laptop release checks and tag pending |
-| 7 | v0.7.0 | Document intelligence and RAG | Planned |
-| 8 | v0.8.0 | Live web search and optional cloud models | Planned |
-| 9 | v0.9.0 | Coding and freelance productivity | Planned |
-| 10 | v0.10.0 | Voice and approved desktop actions | Planned |
-| 11 | v0.11.0 | Agent planning and automation | Planned |
-| 12 | v1.0.0 | Security, testing, optimization and packaging | Planned |
+| `/` | `GET` | — | Renders `web/templates/index.html` (`200`) |
+| `/chat` | `POST` | JSON: `{message, memory?, session_id?, model?, upload?}` | Plain-text stream (`200`); `400`/`404`/`413` JSON on invalid input; `503` JSON if Ollama fails before first token |
+| `/models` | `GET` | — | `200 {models: [...]}` or `503 {error}` |
+| `/system` | `GET` | — | `200 {hardware, models, model_error?}` |
+| `/health` | `GET` | `?model=<tag>` | `200` if reachable & installed, `503` otherwise |
+| `/stats` | `GET` | — | `200 {models: [...]}` (median latencies; no message text) |
+| `/audit` | `GET` | — | `200 {records: [...]}` from `data/audit.jsonl` |
+| `/sessions` | `GET`, `POST` | — | List sessions (`200`) or create new session (`201`) |
+| `/sessions/<id>` | `DELETE` | `id: int` | `204` on delete; `409` for default session `1`; `404` if missing |
+| `/sessions/<id>/messages` | `GET` | `id: int` | `200 {messages}` or `404` |
+| `/memory/export` | `GET` | — | `200` JSON attachment `neuraxai-memory.json` |
+| `/memory/import` | `POST` | JSON: `{backup, mode: preview\|merge\|replace}` | `200` preview/restore counts; `400` on invalid backup or mode |
+| `/search` | `GET` | `?q=<query>` | `200 {results: [...]}`; `400` if `q` invalid |
+| `/facts` | `GET`, `PUT`, `DELETE` | JSON `{category, value, previous_value?}` | `200 {facts}`; `400`/`404`/`409` on validation or conflict |
+| `/memory` | `DELETE` | — | `204` after clearing sessions, facts, FTS index, and legacy files |
+| `/suggestions` | `POST` | JSON `{memory, message, reply}` | `200 {suggestions: [...]}` |
+| `/suggestions/approve` | `POST` | JSON `{memory, category, value}` | `201 {facts}` or `400`/`409` |
+| `/uploads` | `GET` | — | `200 {uploads: [...]}` |
+| `/upload` | `POST` | Multipart `file` | `201 {name}` (unique suffix on collision) or `400` |
+| `/uploads/<filename>` | `DELETE` | `filename` path | `204` or `400`/`404` |
+| `/pdf-tables` | `POST` | JSON `{upload, create_chat?, memory?}` | `200 {filename, tables, session_id?}` or no-tables message; `400`/`404`/`500` |
+| `/outputs` | `GET` | — | `200 {outputs: [...]}` |
+| `/outputs/<filename>` | `GET`, `DELETE` | `filename` path | `200` attachment download / `204` delete; `400`/`404` |
+| `/clean` | `POST` | JSON `{upload, columns?, create_chat?, memory?}` | `200 {filename, report, session_id?}`; `400`/`404` |
 
-### Twenty major improvement workstreams
+---
 
-| # | Improvement | Status |
-|---|---|---|
-| 1 | Bug fixes and error handling | Initial update prepared |
-| 2 | Advanced language detection | Initial heuristic prepared |
-| 3 | Intent detection | Initial shortcuts prepared |
-| 4 | Dynamic response instructions | Initial update prepared |
-| 5 | Editable personal facts and profiles | Planned |
-| 6 | SQLite, chat sessions, search and backup | Implemented on `main` |
-| 7 | Rolling summaries and approval-only suggested memories | Implemented on `main`; semantic memory remains planned |
-| 8 | Tool calling and permission registry | Planned |
-| 9 | PDF, CSV and Excel processing | Planned |
-| 10 | Document upload and analysis | Planned |
-| 11 | Retrieval-augmented generation (RAG) | Planned |
-| 12 | Live internet search | Planned |
-| 13 | Optional hybrid local/cloud AI | Planned |
-| 14 | Coding and debugging assistant | Planned |
-| 15 | Invoice extraction and freelance workflows | Planned |
-| 16 | Speech recognition and synthesis | Planned |
-| 17 | Approved desktop actions | Planned |
-| 18 | Multi-step planning | Planned |
-| 19 | Scheduled automation and human approval | Planned |
-| 20 | Production hardening and packaging | Planned |
+## 10. Security and Privacy
 
-### Proposed future agent architecture
+- **Local Binding & Exposure:** `app.py` binds exclusively to `127.0.0.1` with `DEBUG=False` by default. There is **no authentication, CSRF protection, or TLS**; do not expose the app to a LAN or public network without adding auth, CSRF, tenant isolation, and a production WSGI + TLS proxy.
+- **Memory Privacy:** `memory: false` prevents reading stored facts/history and prevents writing turns or summaries. SQLite uses `PRAGMA secure_delete = ON` and FTS5 index optimization on full wipe, though the database file itself is **not encrypted**.
+- **Prompt Injection & Frontend Safety:** Uploaded file text and tool outputs are injected as labelled untrusted blocks (`core/prompt.py`), and `web/static/app.js` renders model output using DOM `textContent` rather than `innerHTML`.
+- **Upload & Archive Controls:** `core/files.py` and `safety/paths.py` reject path traversal (`..`), UNC paths, symlinks outside `data/uploads/` or `data/outputs/`, and unsupported extensions. Upload bodies are capped at `MAX_UPLOAD_BYTES` (30 MiB), and `.xlsx`/`.docx` archives are checked against `MAX_ARCHIVE_UNCOMPRESSED_BYTES` (100 MiB) and `MAX_ARCHIVE_ENTRIES` (10,000) before parsing.
+- **Tool Safety:** `safety/policy.py`, `safety/approval.py`, and `safety/audit.py` enforce `T0`–`T3` tiers, single-use expiring `T2` approvals, execution timeouts, per-turn call caps, and append-only `data/audit.jsonl` records.
+- **Important Caveat:** Local execution alone does not guarantee complete security. Prompt injection can still influence model phrasing within untrusted context, and local files remain accessible to the OS user account.
 
-```mermaid
-flowchart TD
-    U[User text or voice] --> UI[Web or desktop interface]
-    UI --> B[Backend API]
-    B --> A[Agent orchestrator]
-    A --> P[Intent and task planner]
-    P --> M[(SQLite and semantic memory)]
-    P --> L[Local or optional cloud model]
-    P --> T[Tool registry]
-    T --> G{Permission and approval checks}
-    G -->|Approved| E[Execute tools: files search coding automation]
-    G -->|Denied| R[Explain or request approval]
-    E --> V[Validate results]
-    M --> V
-    L --> V
-    R --> V
-    V --> UI
+---
+
+## 11. Known Limitations
+
+- **Model & Language Quality:** Small local models (`phi3:mini`, `qwen3.5:4b`, `qwen2.5-coder:3b`) can hallucinate or miss formatting rules; Telugu and Roman Telugu quality varies significantly by model.
+- **Hardware Performance:** CPU-only systems (e.g., 8 cores, 11.8 GB RAM) experience slower token generation and higher latency on larger models.
+- **Context & Extraction Caps:** Uploaded documents are truncated to `MAX_UPLOAD_TEXT_TOKENS` (default `1024`) when sent to `/chat`, so large files are not read in full.
+- **PDF & OCR Limits:** `pdfplumber` uses default table extraction and may miss borderless or complex multi-column invoice layouts; scanned/image-only PDFs are rejected (`OCR comes in Stage 16`).
+- **Concurrency & Serving:** `app.py` currently uses Flask's built-in development server, and SQLite runs in default journal mode (WAL mode and backup/restore drills are scheduled for the next hardening phase).
+- **Storage Lifecycle:** `data/uploads/` and `data/outputs/` do not auto-expire; users must delete unneeded files manually.
+
+---
+
+## 12. Automated Tests
+
+Run the full regression suite from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The immediate priority is to validate v0.4.0. Then develop advanced memory before adding tools. Freelance use should begin only after relevant file-processing features are implemented, tested against representative inputs, and reviewed for accuracy and client data privacy.
+GitHub Actions (`.github/workflows/ci.yml`) runs this suite on `ubuntu-latest` and `windows-latest` with Python `3.10` and `3.12`.
 
-## Security and troubleshooting
+---
 
-| Problem | Action |
-|---|---|
-| `ModuleNotFoundError: flask` | Activate the correct virtual environment and run `python -m pip install -r requirements.txt` |
-| Ollama connection refused | Chat displays `Ollama is not reachable at <configured URL>. Start Ollama and try again.` Start the Ollama application or run `ollama serve`, then resend the message. |
-| Model not found | Run `ollama list` and `ollama pull phi3:mini` |
-| Port 5000 already in use | Stop the previous Flask process before starting the new one |
-| Invalid memory file | Back up the file and restore valid JSON; do not silently erase history |
-| Slow responses | Check available RAM, CPU/GPU load and model size |
-| Browser displays old assets | Refresh the page or use Ctrl+F5 |
+## 13. Credits and Licensing
 
-Keep `data/` (including the database, journals, and legacy memory backups), credentials, `.venv/` and `__pycache__/` out of Git. Do not expose Flask or Ollama to the public internet without appropriate authentication and deployment security. Review AI-generated outputs before relying on them. Do not give future tools unrestricted filesystem or shell access.
-
-### Optional Git workflow
-
-After reviewing `.gitignore` and confirming no private data will be committed:
-
-```bash
-git init
-git status --short
-git add .
-git diff --cached --stat
-git commit -m "Document NeuraXAi v0.4.0 stability update"
-```
-
-Create a release tag only after validating the release. Do not fabricate historical tags for reconstructed milestones.
-
-## Final project goal
-
-NeuraXAi aims to become a reliable, customizable personal AI agent that can understand instructions, remember useful information, select approved tools, validate outputs and assist with everyday productivity. The current implementation is a local conversational assistant; autonomous task execution remains a future goal.
-
-## Credits and licensing
-
-NeuraXAi application development: M. Dhanush, with AI-assisted development support. Phi-3 is a Microsoft pre-trained model; Ollama provides the local runtime. Review the respective third-party licenses before redistribution. No project license has been specified yet.
+Application development: M. Dhanush, with AI-assisted development and review support. Pre-trained models are provided via Ollama; review third-party model and package licenses before redistribution. No repository `LICENSE` file has been selected yet.
