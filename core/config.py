@@ -49,6 +49,13 @@ def _positive(number):
     return number
 
 
+def _port(value):
+    number = int(value)
+    if not 1 <= number <= 65535:
+        raise ValueError
+    return number
+
+
 def _timeout(value):
     number = float(value)
     if not math.isfinite(number):
@@ -136,4 +143,5 @@ MAX_UPLOAD_TEXT_TOKENS = _read(
     "NEURAXAI_MAX_UPLOAD_TEXT_TOKENS", 1024, lambda value: _positive(int(value))
 )
 DEBUG = _read("NEURAXAI_DEBUG", False, _boolean)
+PORT = _read("NEURAXAI_PORT", 5000, _port)
 DATA_DIR = _read("NEURAXAI_DATA_DIR", str(_PROJECT_ROOT / "data"), _data_dir)
