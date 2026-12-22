@@ -1,5 +1,6 @@
 """Open the local SQLite database and migrate legacy memory on first use."""
 
+from contextlib import closing
 import json
 import logging
 import os
@@ -17,6 +18,9 @@ def connect(path, legacy_json=None) -> sqlite3.Connection:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     conn = sqlite3.connect(path, timeout=TIMEOUT, isolation_level=None)
     try:
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA synchronous = NORMAL")
+        conn.execute(f"PRAGMA busy_timeout = {int(TIMEOUT * 1000)}")
         conn.execute("PRAGMA foreign_keys = ON")
         # Overwrite deleted rows instead of only marking their space free, so a
         # deleted fact or chat isn't left readable inside the database file.
@@ -31,11 +35,67 @@ def connect(path, legacy_json=None) -> sqlite3.Connection:
     return conn
 
 
+def checkpoint_wal(conn):
+    """Truncate the WAL file so deleted or vacuumed bytes do not linger on disk."""
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
+
+def backup_database(source_path, destination_path):
+    """Create a consistent, WAL-safe SQLite backup copy and verify integrity."""
+    source = os.fspath(source_path)
+    destination = os.fspath(destination_path)
+    os.makedirs(os.path.dirname(destination) or ".", exist_ok=True)
+    temp_dest = f"{destination}.tmp-{os.getpid()}"
+    try:
+        with closing(sqlite3.connect(source, timeout=TIMEOUT)) as src_conn:
+            src_conn.execute(f"PRAGMA busy_timeout = {int(TIMEOUT * 1000)}")
+            with closing(sqlite3.connect(temp_dest, timeout=TIMEOUT)) as dst_conn:
+                src_conn.backup(dst_conn)
+                integrity = dst_conn.execute("PRAGMA integrity_check").fetchone()[0]
+                if integrity != "ok":
+                    raise ValueError(f"backup integrity check failed: {integrity}")
+        os.replace(temp_dest, destination)
+    except BaseException:
+        if os.path.exists(temp_dest):
+            os.remove(temp_dest)
+        raise
+    return destination
+
+
+def restore_database(backup_path, target_path):
+    """Verify a SQLite backup file and restore it atomically to target_path."""
+    backup = os.fspath(backup_path)
+    target = os.fspath(target_path)
+    if not os.path.isfile(backup):
+        raise ValueError("backup database file not found")
+    with closing(sqlite3.connect(backup, timeout=TIMEOUT)) as check_conn:
+        integrity = check_conn.execute("PRAGMA integrity_check").fetchone()[0]
+        if integrity != "ok":
+            raise ValueError(f"corrupt backup database: {integrity}")
+    os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
+    temp_target = f"{target}.restore-{os.getpid()}"
+    try:
+        with closing(sqlite3.connect(backup, timeout=TIMEOUT)) as src_conn:
+            with closing(sqlite3.connect(temp_target, timeout=TIMEOUT)) as dst_conn:
+                src_conn.backup(dst_conn)
+        for suffix in ("-wal", "-shm"):
+            sidecar = target + suffix
+            if os.path.exists(sidecar):
+                os.remove(sidecar)
+        os.replace(temp_target, target)
+    except BaseException:
+        if os.path.exists(temp_target):
+            os.remove(temp_target)
+        raise
+    return target
+
+
 def purge_search_index(conn):
     """Merge the full-text index so words from deleted messages aren't kept.
 
     FTS5 only records a deletion until its index segments are merged; with
-    secure_delete on, merging overwrites the old segments.
+    secure_delete on, merging overwrites the old segments. Callers running
+    inside an explicit transaction should call checkpoint_wal(conn) after COMMIT.
     """
     conn.execute("INSERT INTO message_search(message_search) VALUES ('optimize')")
 

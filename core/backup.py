@@ -95,6 +95,8 @@ def import_memory(payload, mode):
             else:
                 _insert_merge(conn, facts, sessions)
             conn.execute("COMMIT")
+            if mode == "replace":
+                db.checkpoint_wal(conn)
         except BaseException:
             if conn.in_transaction:
                 conn.execute("ROLLBACK")
