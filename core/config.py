@@ -156,4 +156,5 @@ VOICE_ENABLED = _read("NEURAXAI_VOICE_ENABLED", True, _boolean)
 MAX_VOICE_BYTES = _read(
     "NEURAXAI_MAX_VOICE_BYTES", 10 * 1024 * 1024, lambda value: _positive(int(value))
 )
+AUTOMATION_ENABLED = _read("NEURAXAI_AUTOMATION_ENABLED", False, _boolean)
 DATA_DIR = _read("NEURAXAI_DATA_DIR", str(_PROJECT_ROOT / "data"), _data_dir)
