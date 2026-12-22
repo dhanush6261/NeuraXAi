@@ -144,4 +144,12 @@ MAX_UPLOAD_TEXT_TOKENS = _read(
 )
 DEBUG = _read("NEURAXAI_DEBUG", False, _boolean)
 PORT = _read("NEURAXAI_PORT", 5000, _port)
+WEB_ENABLED = _read("NEURAXAI_WEB_ENABLED", False, _boolean)
+WEB_FETCH_TIMEOUT = _read("NEURAXAI_WEB_FETCH_TIMEOUT", 10.0, _timeout)
+WEB_MAX_BYTES = _read(
+    "NEURAXAI_WEB_MAX_BYTES", 1024 * 1024, lambda value: _positive(int(value))
+)
+WEB_MAX_CHARS = _read(
+    "NEURAXAI_WEB_MAX_CHARS", 6000, lambda value: _positive(int(value))
+)
 DATA_DIR = _read("NEURAXAI_DATA_DIR", str(_PROJECT_ROOT / "data"), _data_dir)
