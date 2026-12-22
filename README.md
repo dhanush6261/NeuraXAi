@@ -3,8 +3,8 @@
 **Maintainer:** M. Dhanush  
 **Repository:** <https://github.com/dhanush6261/NeuraXAi>  
 **Default Branch:** `main`  
-**Verified Tags:** `v0.3.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`  
-**Current Development:** Stage 8 (`v0.8.0` implementation on `main`; final Checkpoint E acceptance and release tag pending)  
+**Verified Tags:** `v0.3.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`  
+**Current Development:** Stage 9 (`v0.9.0` RAG & Knowledge Base implemented on `main`; `v0.9.0` release tag pending)  
 **Target Milestone:** `v1.0.0`
 
 ---
@@ -22,7 +22,8 @@ Key implemented capabilities through Stage 8:
 - **Persistent SQLite Memory:** Multi-session chats, structured personal facts, FTS5 full-text search, JSON backup export/import (preview/merge/replace), rolling session summaries, and approval-only memory suggestions.
 - **Multi-Model Engine:** Provider-neutral engine interface (`engines/base.py`) with Ollama adapter, installed model selector, first-token fallback, hardware detection (`CPU`/RAM/NVIDIA GPU), privacy-safe latency metrics, opt-in rule-based routing, and evaluation runner.
 - **Safety Core & Local Tools:** Tiered policy (`T0`–`T3`), allowlisted path validation, single-use `T2` approval gate, JSONL audit log, deterministic routing for calculator/date/time/units/system info/approved folder listing/text counts, and opt-in constrained JSON model tool calls.
-- **Document & File Processing:** Sandboxed uploads (`.csv`, `.txt`, `.pdf`, `.xlsx`, `.docx`), zip-archive decompression limits, bounded text extraction, PDF table extraction to `.xlsx`, CSV/XLSX blank-and-duplicate row cleaning, and a composer `+` file-tools menu.
+- **Document & File Processing:** Sandboxed uploads (`.csv`, `.txt`, `.pdf`, `.xlsx`, `.docx`), zip-archive decompression limits, bounded text extraction, PDF table extraction to `.xlsx`, and CSV/XLSX blank-and-duplicate row cleaning.
+- **Local RAG & Knowledge Base (Stage 9):** Token-budgeted chunking, SQLite schema `v5` (`kb_documents`, `kb_chunks`, `kb_chunks_fts`), Ollama embeddings (`nomic-embed-text`) with hybrid cosine + FTS5 retrieval (graceful FTS5 fallback when embeddings are offline), cited `[Source: filename, chunk #]` `/chat` context, and `Use KB` / `Index to KB` UI controls.
 
 ---
 
@@ -36,11 +37,12 @@ Key implemented capabilities through Stage 8:
 | **Stage 5 (`v0.5.0`)** | Tagged (`v0.5.0`) | SQLite memory, sessions, search, export/import, summaries, suggestions |
 | **Stage 6 (`v0.6.0`)** | Tagged (`v0.6.0`) | Multi-model engine, selector, fallback, hardware, metrics, routing, eval |
 | **Stage 7 (`v0.7.0`)** | Tagged (`v0.7.0`) | Safety core, deterministic tools, guarded model tool calls |
-| **Stage 8 (`v0.8.0`)** | **Not yet tagged** | Implemented on `main`; automated tests pass, Checkpoint E manual checks partially complete |
-| **Stages 9–20** | Planned | Roadmap-level in `tasks/plan.md` (Stage 9 RAG begins after Stage 8 sign-off and hardening) |
+| **Stage 8 (`v0.8.0`)** | Tagged & Released (`v0.8.0`) | File processing, archive limits, CI gates, SQLite WAL & backup/restore |
+| **Stage 9 (`v0.9.0`)** | **Not yet tagged** | RAG & Knowledge Base implemented on `main` (Tasks 37–40); `v0.9.0` tag pending |
+| **Stages 10–20** | Planned | Roadmap-level in `tasks/plan.md` |
 
 > [!NOTE]
-> `v0.8.0` is **not** officially released or tagged yet. Automated unit tests verify route contracts and synthetic fixtures, while full real-document acceptance and production hardening (CI lint/security, SQLite WAL/restore drills, production WSGI) remain tracked separately.
+> `v0.9.0` is **not** tagged or released yet. All Stage 9 unit and retrieval eval tests pass on `main`; live `nomic-embed-text` Ollama verification and production WSGI packaging remain pending.
 
 ---
 
@@ -182,14 +184,15 @@ NeuraXAi/
 │   ├── backup.py               # JSON memory backup export, preview, merge, and replace
 │   ├── chat.py                 # Streamed reply persistence helper
 │   ├── config.py               # Environment-backed runtime configuration
-│   ├── db.py                   # SQLite schema, migrations, FTS5 index, legacy JSON migration
+│   ├── db.py                   # SQLite WAL schema v5, migrations, FTS5, backup/restore
 │   ├── facts.py                # Structured fact commands and suggestion parsing
-│   ├── files.py                # Sandboxed upload/output paths, collision-safe saves, bounded extraction
+│   ├── files.py                # Sandboxed upload/output paths, collision-safe saves, extraction
 │   ├── intent.py               # Name capture and deterministic conversational shortcuts
 │   ├── language.py             # English, Telugu Unicode, and Roman Telugu detection
-│   ├── llm.py                  # Compatibility wrapper routing through engines/
+│   ├── llm.py                  # Compatibility wrapper routing chat & embeddings through engines/
 │   ├── memory.py               # Sessions, messages, facts, search, and summaries
 │   ├── prompt.py               # Role-tagged prompt builder with untrusted data boundaries
+│   ├── rag.py                  # KB chunking, hybrid FTS5 + cosine retrieval, and citations
 │   ├── router.py               # Deterministic tool router and constrained tool-call parser
 │   ├── summary.py              # Rolling session summarization
 │   └── tokens.py               # Conservative token estimation
@@ -220,6 +223,7 @@ NeuraXAi/
 ├── eval/
 │   ├── checks.py               # Automated response checks
 │   ├── prompts.jsonl           # Core English/Telugu/format/safety evaluation prompts
+│   ├── prompts_rag.jsonl       # Stage 9 RAG retrieval evaluation cases
 │   ├── prompts_tools.jsonl     # Tool-selection evaluation prompts
 │   ├── run.py                  # Live evaluation runner
 │   └── results/                # Recorded baseline JSON outputs
@@ -238,7 +242,7 @@ NeuraXAi/
 
 ---
 
-## 6. Implemented Features Through Stage 8
+## 6. Implemented Features Through Stage 9
 
 | Stage | Feature | Evidence-Based Status |
 |---|---|---|
@@ -260,7 +264,10 @@ NeuraXAi/
 | **Stage 8** | Bounded uploads (`.csv`, `.txt`, `.pdf`, `.xlsx`, `.docx`) & zip guard | Implemented and automatically tested (`test_upload.py`, `test_extractors.py`); duplicate upload & DOCX summarize tested |
 | **Stage 8** | PDF table extraction to formatted `.xlsx` & downloads | Implemented and automatically tested (`test_pdf_tables.py`); synthetic & sample PDFs checked; full invoice visual audit pending |
 | **Stage 8** | CSV/XLSX blank & duplicate row cleaning | Implemented and automatically tested (`test_cleaning.py`); XLSX cleaning manually checked |
-| **Stage 8** | Composer `+` file-tools menu & dynamic upload label | Implemented and automatically tested (`test_frontend_upload_contract.py`); live browser UI verified |
+| **Stage 9** | KB schema v5, chunking & FTS5 indexing | Implemented and automatically tested (`test_rag_kb.py`, `test_db.py`) |
+| **Stage 9** | Ollama `/api/embed` & hybrid cosine + FTS5 retrieval | Implemented and automatically tested (`test_rag_kb.py`) |
+| **Stage 9** | `/kb/documents`, `/kb/query` & cited `use_kb` `/chat` | Implemented and automatically tested (`test_rag_routes.py`) |
+| **Stage 9** | UI `Use KB` / `Index to KB` controls & RAG eval | Implemented and automatically tested (`test_frontend_rag_contract.py`, `test_rag_eval.py`) |
 | **Stage 16+** | Scanned PDF OCR, invoice-specific extraction, batch jobs | **Not implemented** (planned in later stages) |
 
 ---
@@ -312,6 +319,7 @@ Open <http://127.0.0.1:5000> in your browser. Press `Ctrl+C` in the terminal to 
 | Variable | Default | Description |
 |---|---|---|
 | `NEURAXAI_MODEL` | `phi3:mini` | Primary Ollama model tag |
+| `NEURAXAI_EMBED_MODEL` | `nomic-embed-text` | Ollama embedding model for Stage 9 RAG |
 | `NEURAXAI_FALLBACK_MODEL` | `phi3:mini` | Fallback model used once if primary fails before first token |
 | `NEURAXAI_OLLAMA_URL` | `http://localhost:11434` | Ollama base HTTP/HTTPS URL |
 | `NEURAXAI_CONNECT_TIMEOUT` | `3.0` | Positive connect timeout in seconds |
@@ -352,10 +360,9 @@ Open <http://127.0.0.1:5000> in your browser. Press `Ctrl+C` in the terminal to 
   - Date & Time: `"What is the date?"`, `"What time is it?"`, `"What time is it in London?"`, `"ఈరోజు తేదీ ఏమిటి?"`, `"ఇప్పుడు సమయం ఎంత?"`
   - Units: `"Convert 10 km to miles"` or `"10 km ని miles కి మార్చు"`
   - System & Files: `"Show my laptop RAM"`, `"Show files in approved folder"`, `"Count words in hello world"`
-- **Document & File Tools (`+` menu next to message input):**
-  1. **Upload & Ask / Summarize:** Select `.pdf`, `.xlsx`, `.docx`, `.csv`, or `.txt`; the bottom upload button updates to `Change <EXT> file`, `"Summarize this file"` is pre-filled, and pressing Send queries the bounded extracted text.
-  2. **Convert PDF tables to Excel:** Select a `.pdf`; extracted tables open in a new chat with a downloadable `.xlsx` (one worksheet per table) and delete button.
-  3. **Clean Excel / CSV:** Select a `.csv` or `.xlsx`; removes completely blank rows and exact duplicate rows, creates a cleaned download in a new chat, and leaves the original upload unchanged.
+- **Knowledge Base & Cited RAG (Stage 9):**
+  - Click **Index to KB** to upload and chunk a `.pdf`, `.xlsx`, `.docx`, `.csv`, or `.txt` document into the local SQLite Knowledge Base (`kb_documents` / `kb_chunks`).
+  - Enable **Use KB** next to the message box to inject top retrieved excerpts with `[Source: filename, chunk #]` citations into `/chat` (falls back to FTS5 keyword search if `nomic-embed-text` is not pulled).
 
 ---
 
@@ -366,7 +373,7 @@ All endpoints bind to `127.0.0.1` and have no authentication (single-user local 
 | Endpoint | Method | Request / Parameters | Response & Error Behavior |
 |---|---|---|---|
 | `/` | `GET` | — | Renders `web/templates/index.html` (`200`) |
-| `/chat` | `POST` | JSON: `{message, memory?, session_id?, model?, upload?}` | Plain-text stream (`200`); `400`/`404`/`413` JSON on invalid input; `503` JSON if Ollama fails before first token |
+| `/chat` | `POST` | JSON: `{message, memory?, session_id?, model?, upload?, use_kb?}` | Plain-text stream (`200`); `400`/`404`/`413` JSON on invalid input; `503` JSON if Ollama fails before first token |
 | `/models` | `GET` | — | `200 {models: [...]}` or `503 {error}` |
 | `/system` | `GET` | — | `200 {hardware, models, model_error?}` |
 | `/health` | `GET` | `?model=<tag>` | `200` if reachable & installed, `503` otherwise |
@@ -389,6 +396,9 @@ All endpoints bind to `127.0.0.1` and have no authentication (single-user local 
 | `/outputs` | `GET` | — | `200 {outputs: [...]}` |
 | `/outputs/<filename>` | `GET`, `DELETE` | `filename` path | `200` attachment download / `204` delete; `400`/`404` |
 | `/clean` | `POST` | JSON `{upload, columns?, create_chat?, memory?}` | `200 {filename, report, session_id?}`; `400`/`404` |
+| `/kb/documents` | `GET`, `POST` | POST JSON `{upload}` | List indexed KB docs (`200`) or index uploaded file (`201`); `400`/`404` |
+| `/kb/documents/<id>` | `DELETE` | `id: int` | `204` on delete + FTS5/WAL cleanup; `404` if missing |
+| `/kb/query` | `POST` | JSON `{query, limit?}` (`1..20`) | `200 {results: [...]}` hybrid/FTS5 ranked chunks; `400` on invalid input |
 
 ---
 
