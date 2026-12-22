@@ -2,10 +2,13 @@
 
 from contextlib import closing
 import hashlib
+import json
+import math
 import sqlite3
 
-from core import db, memory
+from core import db, llm, memory
 from core.tokens import estimate_tokens
+from engines.base import EngineError
 
 
 def _split_oversized_unit(unit, max_tokens):
@@ -71,14 +74,41 @@ def chunk_text(text, *, max_tokens=220, overlap_tokens=30):
     return chunks
 
 
-def index_document(filename, text, *, max_tokens=220, overlap_tokens=30):
-    """Chunk and store a document in the local SQLite Knowledge Base."""
+def _compute_embeddings(texts, embedder=None):
+    """Return list of embedding vectors or None when embeddings are unavailable."""
+    if not texts:
+        return []
+    fn = llm.embed_texts if embedder is None else embedder
+    try:
+        vectors = fn(texts)
+    except EngineError:
+        return None
+    if not isinstance(vectors, list) or len(vectors) != len(texts):
+        return None
+    return vectors
+
+
+def cosine_similarity(vec_a, vec_b):
+    """Compute cosine similarity between two numeric vectors without external libs."""
+    if not vec_a or not vec_b or len(vec_a) != len(vec_b):
+        return 0.0
+    dot = sum(a * b for a, b in zip(vec_a, vec_b))
+    norm_a = math.sqrt(sum(a * a for a in vec_a))
+    norm_b = math.sqrt(sum(b * b for b in vec_b))
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 0.0
+    return dot / (norm_a * norm_b)
+
+
+def index_document(filename, text, *, max_tokens=220, overlap_tokens=30, embedder=None):
+    """Chunk, optionally embed, and store a document in the local SQLite Knowledge Base."""
     if not isinstance(filename, str) or not filename.strip():
         raise ValueError("filename must not be empty")
     chunks = chunk_text(text, max_tokens=max_tokens, overlap_tokens=overlap_tokens)
     if not chunks:
         raise ValueError("document contains no indexable text")
     source_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    vectors = _compute_embeddings(chunks, embedder=embedder)
 
     with memory._WRITE_LOCK, closing(db.connect(memory.db_path(), memory.MEMORY_FILE)) as conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -89,8 +119,18 @@ def index_document(filename, text, *, max_tokens=220, overlap_tokens=30):
             )
             doc_id = cursor.lastrowid
             conn.executemany(
-                "INSERT INTO kb_chunks (document_id, chunk_index, content, token_estimate) VALUES (?, ?, ?, ?)",
-                ((doc_id, idx, chunk, estimate_tokens(chunk)) for idx, chunk in enumerate(chunks)),
+                "INSERT INTO kb_chunks (document_id, chunk_index, content, token_estimate, embedding) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (
+                    (
+                        doc_id,
+                        idx,
+                        chunk,
+                        estimate_tokens(chunk),
+                        json.dumps(vectors[idx]) if vectors is not None else None,
+                    )
+                    for idx, chunk in enumerate(chunks)
+                ),
             )
             conn.execute("COMMIT")
         except BaseException:
@@ -102,6 +142,7 @@ def index_document(filename, text, *, max_tokens=220, overlap_tokens=30):
         "filename": filename.strip(),
         "source_hash": source_hash,
         "chunk_count": len(chunks),
+        "embedded": vectors is not None,
     }
 
 
@@ -189,3 +230,63 @@ def search_chunks_fts(query, *, limit=5):
         }
         for chunk_id, document_id, filename, chunk_index, content, token_estimate in rows
     ]
+
+
+def search_kb(query, *, limit=5, embedder=None):
+    """Retrieve relevant Knowledge Base chunks using hybrid vector + FTS5 scoring."""
+    if not isinstance(query, str) or not query.strip() or limit < 1:
+        return []
+    fts_hits = search_chunks_fts(query, limit=max(limit * 3, 10))
+    candidates = {}
+    for rank_idx, item in enumerate(fts_hits):
+        fts_score = 1.0 / (rank_idx + 1)
+        candidates[item["chunk_id"]] = {
+            **item,
+            "score": fts_score * 0.4,
+            "match_type": "fts",
+        }
+
+    query_vecs = _compute_embeddings([query.strip()], embedder=embedder)
+    if query_vecs:
+        q_vec = query_vecs[0]
+        with closing(db.connect(memory.db_path(), memory.MEMORY_FILE)) as conn:
+            rows = conn.execute(
+                """
+                SELECT
+                    kb_chunks.id,
+                    kb_chunks.document_id,
+                    kb_documents.filename,
+                    kb_chunks.chunk_index,
+                    kb_chunks.content,
+                    kb_chunks.token_estimate,
+                    kb_chunks.embedding
+                FROM kb_chunks
+                JOIN kb_documents ON kb_documents.id = kb_chunks.document_id
+                WHERE kb_chunks.embedding IS NOT NULL
+                """
+            ).fetchall()
+        for chunk_id, doc_id, filename, chunk_index, content, token_estimate, raw_emb in rows:
+            try:
+                vec = json.loads(raw_emb)
+            except (TypeError, json.JSONDecodeError):
+                continue
+            sim = cosine_similarity(q_vec, vec)
+            if sim <= 0.0:
+                continue
+            if chunk_id in candidates:
+                candidates[chunk_id]["score"] += sim * 0.6
+                candidates[chunk_id]["match_type"] = "hybrid"
+            else:
+                candidates[chunk_id] = {
+                    "chunk_id": chunk_id,
+                    "document_id": doc_id,
+                    "filename": filename,
+                    "chunk_index": chunk_index,
+                    "content": content,
+                    "token_estimate": token_estimate,
+                    "score": sim * 0.6,
+                    "match_type": "vector",
+                }
+
+    ranked = sorted(candidates.values(), key=lambda item: item["score"], reverse=True)
+    return ranked[:limit]

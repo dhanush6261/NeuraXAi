@@ -8,6 +8,8 @@ import unittest
 from unittest import mock
 
 from core import config, db, memory, rag
+from engines.base import EngineError
+from engines.ollama_engine import OllamaEngine
 
 
 class RagKnowledgeBaseTests(unittest.TestCase):
@@ -90,6 +92,61 @@ class RagKnowledgeBaseTests(unittest.TestCase):
         self.assertEqual(rag.list_documents(), [])
         raw_bytes = b"".join(p.read_bytes() for p in self.data_dir.glob("neuraxai.db*") if p.is_file())
         self.assertNotIn(b"SECRET-KB-TOKEN-991", raw_bytes)
+
+    def test_ollama_engine_embed_parses_vectors_and_handles_errors(self):
+        engine = OllamaEngine(base_url="http://localhost:11434")
+        fake_response = mock.MagicMock()
+        fake_response.status_code = 200
+        fake_response.json.return_value = {"embeddings": [[0.1, 0.9], [0.8, 0.2]]}
+        with mock.patch("engines.ollama_engine.requests.post", return_value=fake_response) as post_mock:
+            vectors = engine.embed(["alpha", "beta"], model="nomic-embed-text")
+        self.assertEqual(vectors, [[0.1, 0.9], [0.8, 0.2]])
+        self.assertEqual(post_mock.call_args.kwargs["json"]["model"], "nomic-embed-text")
+
+        bad_response = mock.MagicMock()
+        bad_response.status_code = 200
+        bad_response.json.return_value = {"embeddings": "not-a-list"}
+        with mock.patch("engines.ollama_engine.requests.post", return_value=bad_response):
+            with self.assertRaises(EngineError):
+                engine.embed(["alpha"])
+
+    def test_hybrid_search_ranks_semantic_and_falls_back_to_fts(self):
+        def fake_embedder(texts):
+            out = []
+            for text in texts:
+                low = text.lower()
+                if "database" in low or "sqlite" in low or "storage" in low:
+                    out.append([1.0, 0.0])
+                elif "security" in low or "bandit" in low:
+                    out.append([0.0, 1.0])
+                else:
+                    out.append([0.5, 0.5])
+            return out
+
+        doc = rag.index_document(
+            "notes.md",
+            "SQLite WAL handles concurrent writes.\n\nBandit scans Python code.",
+            max_tokens=15,
+            overlap_tokens=0,
+            embedder=fake_embedder,
+        )
+        self.assertTrue(doc["embedded"])
+
+        # Conceptual query with zero exact keyword overlap ("storage" -> matches "SQLite WAL").
+        semantic_hits = rag.search_kb("storage", limit=2, embedder=fake_embedder)
+        self.assertGreaterEqual(len(semantic_hits), 1)
+        self.assertIn("SQLite", semantic_hits[0]["content"])
+        self.assertEqual(semantic_hits[0]["match_type"], "vector")
+
+        # Graceful fallback when embedding engine is offline.
+        def offline_embedder(_texts):
+            raise EngineError("Ollama offline")
+
+        doc2 = rag.index_document("fallback.txt", "Keyword fallback still works.", embedder=offline_embedder)
+        self.assertFalse(doc2["embedded"])
+        fts_hits = rag.search_kb("Keyword fallback", limit=2, embedder=offline_embedder)
+        self.assertEqual(len(fts_hits), 1)
+        self.assertEqual(fts_hits[0]["match_type"], "fts")
 
 
 if __name__ == "__main__":

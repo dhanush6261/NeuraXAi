@@ -124,6 +124,37 @@ class OllamaEngine(Engine):
         if not wanted & set(installed):
             raise EngineError(f'Model "{self.model}" is not installed. Run: ollama pull {self.model}')
 
+    def embed(self, texts, *, model=None):
+        """Return embedding vectors for *texts* via Ollama's /api/embed endpoint."""
+        items = list(texts)
+        if not items:
+            return []
+        embed_model = model or config.EMBED_MODEL
+        try:
+            response = requests.post(
+                f"{self.base_url}/api/embed",
+                json={"model": embed_model, "input": items},
+                timeout=(config.CONNECT_TIMEOUT, config.READ_TIMEOUT),
+            )
+        except (requests.ConnectionError, requests.Timeout) as err:
+            raise self._unreachable() from err
+        try:
+            self._raise_for_status(response)
+            data = response.json()
+            vectors = data.get("embeddings") if isinstance(data, dict) else None
+            if not isinstance(vectors, list) or len(vectors) != len(items):
+                raise ValueError
+            result = []
+            for vec in vectors:
+                if not isinstance(vec, list) or not vec or not all(isinstance(x, (int, float)) for x in vec):
+                    raise ValueError
+                result.append([float(x) for x in vec])
+            return result
+        except (ValueError, requests.RequestException) as err:
+            raise EngineError("Ollama sent an invalid embedding response.") from err
+        finally:
+            response.close()
+
     @staticmethod
     def _warn_prompt(data):
         used=data.get("prompt_eval_count")
