@@ -79,6 +79,7 @@ from tools.cleaning import clean_file
 from tools.text_tools import count_text
 from tools.web_fetch import fetch_url
 from tools.web_search import format_web_context, search_web, web_search_text
+from tools.windows_automation import create_note, launch_app, list_allowed_apps
 from core.router import TOOL_CALL_FORMAT, proposed_tool_call, route
 
 
@@ -184,6 +185,37 @@ _TOOLS.register(Tool(
     },
     SafetyTier.T1,
     web_search_text,
+))
+_TOOLS.register(Tool(
+    "list_allowed_apps",
+    "List Windows applications allowlisted for opt-in automation.",
+    {"type": "object", "properties": {}, "additionalProperties": False},
+    SafetyTier.T0,
+    list_allowed_apps,
+))
+_TOOLS.register(Tool(
+    "launch_app",
+    "Launch an allowlisted Windows application (requires T2 approval and NEURAXAI_AUTOMATION_ENABLED=true).",
+    {
+        "type": "object",
+        "properties": {"app_name": {"type": "string"}},
+        "required": ["app_name"],
+        "additionalProperties": False,
+    },
+    SafetyTier.T2,
+    launch_app,
+))
+_TOOLS.register(Tool(
+    "create_note",
+    "Save a text note inside the approved notes folder (requires T2 approval and NEURAXAI_AUTOMATION_ENABLED=true).",
+    {
+        "type": "object",
+        "properties": {"filename": {"type": "string"}, "content": {"type": "string"}},
+        "required": ["filename", "content"],
+        "additionalProperties": False,
+    },
+    SafetyTier.T2,
+    create_note,
 ))
 _TOOL_EXECUTOR = ToolExecutor(_TOOLS)
 
