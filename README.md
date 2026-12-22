@@ -395,7 +395,8 @@ All endpoints bind to `127.0.0.1` and have no authentication (single-user local 
 ## 10. Security and Privacy
 
 - **Local Binding & Exposure:** `app.py` binds exclusively to `127.0.0.1` with `DEBUG=False` by default. There is **no authentication, CSRF protection, or TLS**; do not expose the app to a LAN or public network without adding auth, CSRF, tenant isolation, and a production WSGI + TLS proxy.
-- **Memory Privacy:** `memory: false` prevents reading stored facts/history and prevents writing turns or summaries. SQLite uses `PRAGMA secure_delete = ON` and FTS5 index optimization on full wipe, though the database file itself is **not encrypted**.
+- **Memory Privacy:** `memory: false` prevents reading stored facts/history and prevents writing turns or summaries. SQLite uses `PRAGMA journal_mode = WAL`, `PRAGMA busy_timeout = 5000`, `PRAGMA secure_delete = ON`, FTS5 index optimization, and `PRAGMA wal_checkpoint(TRUNCATE)` on deletion/wipe so deleted text does not linger in `-wal` files, though the database file itself is **not encrypted**.
+- **Backup & Recovery:** `core/db.py` provides WAL-safe `backup_database()` and `restore_database()` helpers with `PRAGMA integrity_check` validation, complementing JSON export/import in `core/backup.py`.
 - **Prompt Injection & Frontend Safety:** Uploaded file text and tool outputs are injected as labelled untrusted blocks (`core/prompt.py`), and `web/static/app.js` renders model output using DOM `textContent` rather than `innerHTML`.
 - **Upload & Archive Controls:** `core/files.py` and `safety/paths.py` reject path traversal (`..`), UNC paths, symlinks outside `data/uploads/` or `data/outputs/`, and unsupported extensions. Upload bodies are capped at `MAX_UPLOAD_BYTES` (30 MiB), and `.xlsx`/`.docx` archives are checked against `MAX_ARCHIVE_UNCOMPRESSED_BYTES` (100 MiB) and `MAX_ARCHIVE_ENTRIES` (10,000) before parsing.
 - **Tool Safety:** `safety/policy.py`, `safety/approval.py`, and `safety/audit.py` enforce `T0`–`T3` tiers, single-use expiring `T2` approvals, execution timeouts, per-turn call caps, and append-only `data/audit.jsonl` records.
@@ -409,20 +410,22 @@ All endpoints bind to `127.0.0.1` and have no authentication (single-user local 
 - **Hardware Performance:** CPU-only systems (e.g., 8 cores, 11.8 GB RAM) experience slower token generation and higher latency on larger models.
 - **Context & Extraction Caps:** Uploaded documents are truncated to `MAX_UPLOAD_TEXT_TOKENS` (default `1024`) when sent to `/chat`, so large files are not read in full.
 - **PDF & OCR Limits:** `pdfplumber` uses default table extraction and may miss borderless or complex multi-column invoice layouts; scanned/image-only PDFs are rejected (`OCR comes in Stage 16`).
-- **Concurrency & Serving:** `app.py` currently uses Flask's built-in development server, and SQLite runs in default journal mode (WAL mode and backup/restore drills are scheduled for the next hardening phase).
+- **Concurrency & Serving:** `app.py` currently uses Flask's built-in development server (a production WSGI server such as Waitress is scheduled for packaging), and SQLite in WAL mode still permits one writer at a time (mitigated by `busy_timeout = 5000` and `_WRITE_LOCK`).
 - **Storage Lifecycle:** `data/uploads/` and `data/outputs/` do not auto-expire; users must delete unneeded files manually.
 
 ---
 
 ## 12. Automated Tests
 
-Run the full regression suite from the repository root:
+Run the lint, security, and full regression checks from the repository root:
 
 ```powershell
+.\.venv\Scripts\python.exe -m ruff check app.py core engines safety tools eval tests
+.\.venv\Scripts\python.exe -m bandit -r app.py core engines safety tools eval -q
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs this suite on `ubuntu-latest` and `windows-latest` with Python `3.10` and `3.12`.
+GitHub Actions (`.github/workflows/ci.yml`) runs Ruff, Bandit, and the `unittest` suite on `ubuntu-latest` and `windows-latest` with Python `3.10` and `3.12`.
 
 ---
 

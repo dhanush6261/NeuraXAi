@@ -45,7 +45,9 @@ class CleaningTests(unittest.TestCase):
         book.save(source)
         before = source.read_bytes()
         report = clean_file(source, output)
-        self.assertEqual(list(load_workbook(output)["Data"].values), [("name", "age"), ("Ramu", 20), ("Dhanush", 21)])
+        cleaned_wb = load_workbook(output)
+        self.assertEqual(list(cleaned_wb["Data"].values), [("name", "age"), ("Ramu", 20), ("Dhanush", 21)])
+        self.assertGreaterEqual(cleaned_wb["Data"].column_dimensions["A"].width, 12)
         self.assertEqual(report["output_rows"], 3)
         self.assertEqual(source.read_bytes(), before)
 
