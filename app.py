@@ -59,6 +59,7 @@ from core.rag import (
 )
 from core.tokens import message_tokens
 from core.summary import maybe_summarize
+from core.voice import VoiceUnavailableError, synthesize_speech, transcribe_audio, voice_status
 from engines.model_router import choose_model, first_token_with_fallback
 from engines.hardware import recommend_models, system_info
 from engines.metrics import model_stats, record_request
@@ -524,6 +525,49 @@ def web_search_route():
         return jsonify(error="Web search request failed"), 502
     AuditLog().write(tool="web_search", arguments={"query": query}, outcome="success")
     return jsonify(query=query.strip(), results=results)
+
+
+@app.route("/voice/status", methods=["GET"])
+def voice_status_route():
+    return jsonify(voice_status())
+
+
+@app.route("/voice/transcribe", methods=["POST"])
+def voice_transcribe_route():
+    if "audio" not in request.files:
+        return jsonify(error="audio file is required"), 400
+    audio_file = request.files["audio"]
+    language = request.form.get("language")
+    payload = audio_file.read(config.MAX_VOICE_BYTES + 1)
+    if len(payload) > config.MAX_VOICE_BYTES:
+        return jsonify(error="audio file exceeds size limit"), 413
+    try:
+        result = transcribe_audio(audio_file.filename or "", payload, language=language)
+    except PermissionError as exc:
+        return jsonify(error=str(exc)), 403
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except VoiceUnavailableError as exc:
+        return jsonify(error=str(exc)), 503
+    return jsonify(result)
+
+
+@app.route("/voice/speak", methods=["POST"])
+def voice_speak_route():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Request body must be JSON"), 400
+    text = data.get("text")
+    language = data.get("language")
+    try:
+        audio_bytes = synthesize_speech(text, language=language)
+    except PermissionError as exc:
+        return jsonify(error=str(exc)), 403
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except VoiceUnavailableError as exc:
+        return jsonify(error=str(exc)), 503
+    return Response(audio_bytes, mimetype="audio/wav")
 
 
 @app.route("/memory", methods=["DELETE"])

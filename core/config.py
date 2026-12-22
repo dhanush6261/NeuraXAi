@@ -152,4 +152,8 @@ WEB_MAX_BYTES = _read(
 WEB_MAX_CHARS = _read(
     "NEURAXAI_WEB_MAX_CHARS", 6000, lambda value: _positive(int(value))
 )
+VOICE_ENABLED = _read("NEURAXAI_VOICE_ENABLED", True, _boolean)
+MAX_VOICE_BYTES = _read(
+    "NEURAXAI_MAX_VOICE_BYTES", 10 * 1024 * 1024, lambda value: _positive(int(value))
+)
 DATA_DIR = _read("NEURAXAI_DATA_DIR", str(_PROJECT_ROOT / "data"), _data_dir)
