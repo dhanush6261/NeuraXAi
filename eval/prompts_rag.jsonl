@@ -1,0 +1,6 @@
+{"id":"rag-1","doc":"arch.md","text":"NeuraXAi binds strictly to 127.0.0.1 for local-first operation.","query":"What host address does NeuraXAi bind to?","expected_substring":"127.0.0.1"}
+{"id":"rag-2","doc":"security.md","text":"Tool tier T3 actions are always blocked even when an approval flag is set.","query":"Can T3 tool actions ever be approved?","expected_substring":"T3"}
+{"id":"rag-3","doc":"db.md","text":"SQLite WAL mode allows concurrent readers while one writer commits.","query":"How does SQLite handle concurrent readers?","expected_substring":"WAL"}
+{"id":"rag-4","doc":"rag.md","text":"Hybrid retrieval combines FTS5 keyword search with Ollama nomic-embed-text vectors.","query":"Which embedding model is used for hybrid retrieval?","expected_substring":"nomic-embed-text"}
+{"id":"rag-5","doc":"files.md","text":"Office Excel (.xlsx) archives are checked against MAX_ARCHIVE_UNCOMPRESSED_BYTES before parsing.","query":"How are Excel archives checked before parsing?","expected_substring":"MAX_ARCHIVE_UNCOMPRESSED_BYTES"}
+{"id":"rag-6","doc":"limits.md","text":"Scanned image-only PDFs return a message noting OCR comes in Stage 16.","query":"What happens when uploading a scanned PDF?","expected_substring":"Stage 16"}

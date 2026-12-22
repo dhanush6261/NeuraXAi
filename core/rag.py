@@ -193,10 +193,19 @@ def delete_document(document_id):
     return cursor.rowcount == 1
 
 
+_STOPWORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does",
+    "for", "from", "how", "in", "is", "it", "of", "on", "or", "that", "the",
+    "this", "to", "was", "what", "when", "where", "which", "who", "why", "with",
+}
+
+
 def _fts_or_query(query):
     """Build a safe FTS5 OR query from plain words so natural questions match relevant chunks."""
     words = re.findall(r"[A-Za-z0-9_]+|[^\x00-\x7f\s.,!?;:\"'()\[\]{}]+", query or "")
-    terms = [f'"{w}"*' for w in words if len(w) >= 2]
+    terms = [f'"{w}"*' for w in words if len(w) >= 2 and w.lower() not in _STOPWORDS]
+    if not terms:
+        terms = [f'"{w}"*' for w in words if len(w) >= 2]
     return " OR ".join(terms[:12])
 
 
