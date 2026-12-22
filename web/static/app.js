@@ -9,6 +9,9 @@ const kbKey = "neuraxai.use_kb";
 const kbToggle = document.getElementById("kb-toggle");
 const webKey = "neuraxai.use_web";
 const webToggle = document.getElementById("web-toggle");
+const voiceTtsKey = "neuraxai.voice_tts";
+const voiceTtsToggle = document.getElementById("voice-tts-toggle");
+const voiceMicBtn = document.getElementById("voice-mic-btn");
 const modelSelect = document.getElementById("model-select");
 const modelKey = "neuraxai-model";
 const modelSystem = document.getElementById("model-system");
@@ -233,6 +236,7 @@ try {
   suggestionsToggle.checked = localStorage.getItem(suggestionsKey) !== "false";
   if (kbToggle) kbToggle.checked = localStorage.getItem(kbKey) === "true";
   if (webToggle) webToggle.checked = localStorage.getItem(webKey) === "true";
+  if (voiceTtsToggle) voiceTtsToggle.checked = localStorage.getItem(voiceTtsKey) === "true";
 } catch {
   // Keep the HTML default when storage is unavailable.
 }
@@ -245,6 +249,66 @@ if (kbToggle) {
 if (webToggle) {
   webToggle.addEventListener("change", () => {
     try { localStorage.setItem(webKey, String(webToggle.checked)); } catch {}
+  });
+}
+if (voiceTtsToggle) {
+  voiceTtsToggle.addEventListener("change", () => {
+    try { localStorage.setItem(voiceTtsKey, String(voiceTtsToggle.checked)); } catch {}
+    if (!voiceTtsToggle.checked && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  });
+}
+
+function speakReply(text) {
+  if (!voiceTtsToggle?.checked || !text || !("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = /[\u0C00-\u0C7F]/.test(text) ? "te-IN" : "en-US";
+    window.speechSynthesis.speak(utterance);
+  } catch {}
+}
+
+if (voiceMicBtn) {
+  let recognition = null;
+  let listening = false;
+  voiceMicBtn.addEventListener("click", () => {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      if (uploadStatus) uploadStatus.textContent = "Voice input is not supported in this browser.";
+      return;
+    }
+    if (listening && recognition) {
+      recognition.stop();
+      return;
+    }
+    recognition = new SpeechRec();
+    recognition.lang = /[\u0C00-\u0C7F]/.test(input.value) ? "te-IN" : "en-US";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => {
+      listening = true;
+      voiceMicBtn.textContent = "⏹";
+      voiceMicBtn.setAttribute("aria-label", "Stop voice input");
+    };
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || "";
+      if (transcript) {
+        input.value = input.value ? `${input.value.trimEnd()} ${transcript}` : transcript;
+        input.dispatchEvent(new Event("input"));
+        input.focus();
+      }
+    };
+    recognition.onerror = () => {
+      if (uploadStatus) uploadStatus.textContent = "Could not capture voice input.";
+    };
+    recognition.onend = () => {
+      listening = false;
+      voiceMicBtn.textContent = "🎤";
+      voiceMicBtn.setAttribute("aria-label", "Voice input");
+    };
+    recognition.start();
   });
 }
 
@@ -802,6 +866,7 @@ async function sendMessage() {
     generation.text = fullText;
     renderReply(generation.container, fullText);
     void showSuggestions(msg, fullText, aiDiv);
+    speakReply(fullText);
   } catch (err) {
     if (err.name === "AbortError") {
       const note = document.createElement("div");

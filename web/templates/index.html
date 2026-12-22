@@ -81,6 +81,10 @@
       <input type="checkbox" id="web-toggle" />
       Web Search
     </label>
+    <label class="memory-control" for="voice-tts-toggle">
+      <input type="checkbox" id="voice-tts-toggle" />
+      Speak replies
+    </label>
     <label class="model-control" for="model-select">
       Model
       <select id="model-select" aria-label="Select model" disabled>
@@ -105,6 +109,16 @@
       autocomplete="off"
       spellcheck="false"
     ></textarea>
+
+    <!-- Push-to-talk voice input -->
+    <button
+      id="voice-mic-btn"
+      type="button"
+      title="Push-to-talk voice input"
+      aria-label="Voice input"
+    >
+      🎤
+    </button>
 
     <!-- Send / Stop button -->
     <button
