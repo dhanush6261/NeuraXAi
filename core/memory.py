@@ -153,6 +153,7 @@ def delete_session(session_id: int) -> bool:
         cursor = conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
         if cursor.rowcount == 1:
             db.purge_search_index(conn)
+            db.checkpoint_wal(conn)
     return cursor.rowcount == 1
 
 
@@ -212,6 +213,7 @@ def remove_fact(category: str, value: str) -> bool:
             )
         else:
             conn.execute("DELETE FROM facts WHERE key = ?", (category,))
+        db.checkpoint_wal(conn)
     return True
 
 
@@ -297,6 +299,7 @@ def clear_memory():
                     conn.execute("ROLLBACK")
                 raise
             conn.execute("VACUUM")
+            db.checkpoint_wal(conn)
         _remove_legacy_memory_files()
 
 
