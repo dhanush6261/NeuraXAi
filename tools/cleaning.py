@@ -3,6 +3,7 @@
 import csv
 
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 from tools.extractors import validate_zip_archive
 
@@ -52,6 +53,18 @@ def clean_file(source, destination, columns=None):
         sheet.delete_rows(1, sheet.max_row)
         for row in cleaned:
             sheet.append(row)
+        max_cols = max((len(row) for row in cleaned), default=0)
+        for col_index in range(1, max_cols + 1):
+            longest_line = max(
+                (
+                    len(line)
+                    for row in cleaned
+                    if col_index - 1 < len(row)
+                    for line in str(row[col_index - 1] or "").split("\n")
+                ),
+                default=0,
+            )
+            sheet.column_dimensions[get_column_letter(col_index)].width = min(45, max(12, longest_line + 3))
         reports.append({"sheet": sheet.title, **report})
         for key in totals:
             totals[key] += report[key]
