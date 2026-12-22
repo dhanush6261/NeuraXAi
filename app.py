@@ -1,10 +1,13 @@
 
 import json
+import logging
 import re
+import socket
+import sys
 import time
 import uuid
 
-from flask import Flask, Request, Response, jsonify, render_template, request, send_file
+from flask import Flask, Request, Response, g, jsonify, render_template, request, send_file
 
 from core import config, db, memory
 from core.files import (
@@ -96,6 +99,35 @@ app.request_class = _Request
 # Reject oversized bodies before they are read. A JSON-escaped character can
 # take up to 12 bytes ("\ud83d\ude00"), plus room for the other fields.
 app.config["MAX_CONTENT_LENGTH"] = config.MAX_MESSAGE_CHARS * 12 + 1024
+_LOG = logging.getLogger("neuraxai.http")
+
+
+@app.before_request
+def _assign_request_id():
+    incoming = request.headers.get("X-Request-ID", "")
+    if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", incoming):
+        g.request_id = incoming
+    else:
+        g.request_id = uuid.uuid4().hex[:12]
+    g.request_started = time.perf_counter()
+
+
+@app.after_request
+def _attach_request_id(response):
+    req_id = getattr(g, "request_id", None)
+    if req_id:
+        response.headers["X-Request-ID"] = req_id
+        started = getattr(g, "request_started", None)
+        elapsed_ms = round((time.perf_counter() - started) * 1000, 1) if started is not None else None
+        _LOG.info(
+            "request_id=%s method=%s path=%s status=%s duration_ms=%s",
+            req_id,
+            request.method,
+            request.path,
+            response.status_code,
+            elapsed_ms,
+        )
+    return response
 
 _TOOLS = ToolRegistry()
 _TOOLS.register(Tool(
@@ -810,5 +842,31 @@ def _calculator_expression(message):
     return match.group(1) if match else None
 
 
+def is_port_in_use(host, port):
+    """Return True when a local TCP listener is already bound to (host, port)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.5)
+        return sock.connect_ex((host, port)) == 0
+
+
+def serve():
+    """Start NeuraXAi on 127.0.0.1 using Waitress in normal mode, or Flask debug server."""
+    host = "127.0.0.1"
+    port = config.PORT
+    if is_port_in_use(host, port):
+        print(
+            f"Port {port} is already in use on {host}. Stop the existing process before starting NeuraXAi.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+    if config.DEBUG:
+        app.run(host=host, port=port, debug=config.DEBUG)
+        return
+    from waitress import serve as waitress_serve
+
+    _LOG.info("Serving NeuraXAi via Waitress on http://%s:%d", host, port)
+    waitress_serve(app, host=host, port=port, threads=8)
+
+
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", debug=config.DEBUG)
+    serve()
