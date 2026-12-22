@@ -5,6 +5,8 @@ const memoryToggle = document.getElementById("memory-toggle");
 const memoryKey = "neuraxai.memory";
 const suggestionsKey = "neuraxai.suggestions";
 const suggestionsToggle = document.getElementById("suggestions-toggle");
+const kbKey = "neuraxai.use_kb";
+const kbToggle = document.getElementById("kb-toggle");
 const modelSelect = document.getElementById("model-select");
 const modelKey = "neuraxai-model";
 const modelSystem = document.getElementById("model-system");
@@ -25,6 +27,8 @@ const pdfTableStatus = document.getElementById("pdf-table-status");
 const pdfPicker = document.getElementById("pdf-picker");
 const pdfPickerButton = document.getElementById("pdf-picker-btn");
 const cleanPicker = document.getElementById("clean-picker");
+const kbPicker = document.getElementById("kb-picker");
+const kbIndexButton = document.getElementById("kb-index-btn");
 const fileToolsToggle = document.getElementById("file-tools-toggle");
 const fileToolsMenu = document.getElementById("file-tools-menu");
 let selectedUpload = null;
@@ -63,6 +67,35 @@ function renderUploadStatus(message = "") {
     clean.textContent = "Remove blank and duplicate rows";
     clean.addEventListener("click", () => cleanSpreadsheet(selectedUpload));
     uploadStatus.append(clean);
+  }
+  const indexKb = document.createElement("button");
+  indexKb.type = "button";
+  indexKb.textContent = "Index to KB";
+  indexKb.addEventListener("click", () => indexToKnowledgeBase(selectedUpload));
+  uploadStatus.append(indexKb);
+}
+
+async function indexToKnowledgeBase(filename = selectedUpload, file = null) {
+  if (!filename && !file) return;
+  pdfTableStatus.textContent = "Indexing to Knowledge Base…";
+  try {
+    if (file) {
+      filename = (await uploadDocument(file)).name;
+      selectedUpload = filename;
+      renderUploadStatus();
+    }
+    const result = await requestJSON("/kb/documents", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ upload: filename })
+    });
+    if (kbToggle) {
+      kbToggle.checked = true;
+      try { localStorage.setItem(kbKey, "true"); } catch {}
+    }
+    pdfTableStatus.textContent = `Indexed "${result.filename}" to KB (${result.chunk_count} chunks).`;
+  } catch (error) {
+    pdfTableStatus.textContent = error.message || "Could not index file to KB.";
   }
 }
 
@@ -120,6 +153,16 @@ pdfPicker.addEventListener("change", () => {
   if (file) convertPdfTables(file.name, file);
 });
 
+if (kbIndexButton && kbPicker) {
+  kbIndexButton.addEventListener("click", () => kbPicker.click());
+}
+if (kbPicker) {
+  kbPicker.addEventListener("change", () => {
+    const [file] = kbPicker.files;
+    kbPicker.value = "";
+    if (file) indexToKnowledgeBase(file.name, file);
+  });
+}
 if (cleanPicker) {
   cleanPicker.addEventListener("change", () => {
     const [file] = cleanPicker.files;
@@ -147,6 +190,7 @@ if (fileToolsToggle && fileToolsMenu) {
     const action = button.dataset.fileAction;
     if (action === "pdf") pdfPicker.click();
     else if (action === "clean" && cleanPicker) cleanPicker.click();
+    else if (action === "kb" && kbPicker) kbPicker.click();
     else if (action === "upload") uploadInput.click();
   });
 
@@ -185,8 +229,15 @@ uploadInput.addEventListener("change", async () => {
 try {
   memoryToggle.checked = localStorage.getItem(memoryKey) !== "false";
   suggestionsToggle.checked = localStorage.getItem(suggestionsKey) !== "false";
+  if (kbToggle) kbToggle.checked = localStorage.getItem(kbKey) === "true";
 } catch {
   // Keep the HTML default when storage is unavailable.
+}
+
+if (kbToggle) {
+  kbToggle.addEventListener("change", () => {
+    try { localStorage.setItem(kbKey, String(kbToggle.checked)); } catch {}
+  });
 }
 
 function removeSuggestionChips() {
@@ -695,6 +746,7 @@ async function sendMessage() {
       body: JSON.stringify({
         message: msg,
         memory: memoryToggle.checked,
+        ...(kbToggle?.checked ? { use_kb: true } : {}),
         // Until the model list loads (or if it can't), let the server use its default model.
         ...(!modelSelect.disabled && modelSelect.value ? { model: modelSelect.value } : {}),
         // Before sessions load, let the server use its default chat.

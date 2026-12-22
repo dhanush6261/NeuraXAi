@@ -73,6 +73,10 @@
       <input type="checkbox" id="suggestions-toggle" checked />
       Suggest memories
     </label>
+    <label class="memory-control" for="kb-toggle">
+      <input type="checkbox" id="kb-toggle" />
+      Use KB
+    </label>
     <label class="model-control" for="model-select">
       Model
       <select id="model-select" aria-label="Select model" disabled>
@@ -84,6 +88,8 @@
       Upload document
       <input id="upload-input" type="file" accept=".csv,.txt,.pdf,.xlsx,.docx,text/plain,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
     </label>
+    <button id="kb-index-btn" class="upload-control" type="button">Index to KB</button>
+    <input id="kb-picker" type="file" accept=".csv,.txt,.pdf,.xlsx,.docx,text/plain,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
     <div id="upload-status" class="upload-status" aria-live="polite"></div>
     <div id="pdf-table-status" class="upload-status" aria-live="polite"></div>
 
