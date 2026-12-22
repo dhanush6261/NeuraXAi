@@ -287,6 +287,7 @@ def clear_memory():
                 conn.execute("DELETE FROM facts")
                 conn.execute("DELETE FROM messages")
                 conn.execute("DELETE FROM sessions")
+                conn.execute("DELETE FROM kb_documents")
                 conn.execute("DELETE FROM metadata WHERE key = ?", (db._BACKUP_PENDING_KEY,))
                 conn.execute(
                     "INSERT INTO sessions (id, title) VALUES (?, 'Default')",

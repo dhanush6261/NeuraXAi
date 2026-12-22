@@ -98,6 +98,7 @@ def purge_search_index(conn):
     inside an explicit transaction should call checkpoint_wal(conn) after COMMIT.
     """
     conn.execute("INSERT INTO message_search(message_search) VALUES ('optimize')")
+    conn.execute("INSERT INTO kb_chunks_fts(kb_chunks_fts) VALUES ('optimize')")
 
 
 def _user_version(conn):
@@ -203,7 +204,8 @@ def _create_schema(conn):
         )
     """)
     _create_request_stats(conn)
-    conn.execute("PRAGMA user_version = 4")
+    _create_kb_schema(conn)
+    conn.execute("PRAGMA user_version = 5")
 
 
 
@@ -226,6 +228,10 @@ def _migrate(conn):
     if version < 4:
         _create_request_stats(conn)
         conn.execute("PRAGMA user_version = 4")
+        version = 4
+    if version < 5:
+        _create_kb_schema(conn)
+        conn.execute("PRAGMA user_version = 5")
 
 
 def _create_request_stats(conn):
@@ -242,6 +248,49 @@ def _create_request_stats(conn):
         )
     """)
     conn.execute("CREATE INDEX IF NOT EXISTS request_stats_model_id ON request_stats(model, id)")
+
+
+def _create_kb_schema(conn):
+    """Create local Knowledge Base tables and FTS5 index for Stage 9 RAG."""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS kb_documents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            filename TEXT NOT NULL,
+            source_hash TEXT NOT NULL,
+            chunk_count INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS kb_chunks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            document_id INTEGER NOT NULL REFERENCES kb_documents(id) ON DELETE CASCADE,
+            chunk_index INTEGER NOT NULL,
+            content TEXT NOT NULL,
+            token_estimate INTEGER NOT NULL,
+            embedding TEXT
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS kb_chunks_doc_idx ON kb_chunks(document_id, chunk_index)")
+    conn.execute("CREATE VIRTUAL TABLE IF NOT EXISTS kb_chunks_fts USING fts5(content, document_id UNINDEXED)")
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS kb_chunks_fts_insert AFTER INSERT ON kb_chunks BEGIN
+            INSERT INTO kb_chunks_fts(rowid, content, document_id)
+            VALUES (new.id, new.content, new.document_id);
+        END
+    """)
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS kb_chunks_fts_update AFTER UPDATE OF content, document_id ON kb_chunks BEGIN
+            DELETE FROM kb_chunks_fts WHERE rowid = old.id;
+            INSERT INTO kb_chunks_fts(rowid, content, document_id)
+            VALUES (new.id, new.content, new.document_id);
+        END
+    """)
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS kb_chunks_fts_delete AFTER DELETE ON kb_chunks BEGIN
+            DELETE FROM kb_chunks_fts WHERE rowid = old.id;
+        END
+    """)
 
 
 def _migrate_fts(conn):
