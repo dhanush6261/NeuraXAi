@@ -60,6 +60,11 @@ def ask_llm(messages, response_format=None, *, model=None, options=None):
     return engine.chat(messages, response_format=response_format, options=options)
 
 
+def embed_texts(texts, *, model=None):
+    """Return embedding vectors for *texts* via the active engine."""
+    return _ENGINE.embed(texts, model=model)
+
+
 def list_models():
     """Return registry metadata for tags currently installed in Ollama."""
     return registry_models(_ENGINE.list_models())

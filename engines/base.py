@@ -50,3 +50,7 @@ class Engine(ABC):
     @abstractmethod
     def list_models(self) -> list[str]:
         """Return installed model identifiers known to this engine."""
+
+    def embed(self, texts: Sequence[str], *, model: str | None = None) -> list[list[float]]:
+        """Return embedding vectors for *texts*, or raise EngineError if unsupported."""
+        raise EngineError("Embeddings are not supported by this engine.")

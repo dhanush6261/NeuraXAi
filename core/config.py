@@ -82,6 +82,7 @@ def _data_dir(value):
 
 
 MODEL = _read("NEURAXAI_MODEL", "phi3:mini", _model)
+EMBED_MODEL = _read("NEURAXAI_EMBED_MODEL", "nomic-embed-text", _model)
 # Use this installed model once when the primary fails before its first token.
 FALLBACK_MODEL = _read("NEURAXAI_FALLBACK_MODEL", "phi3:mini", _model)
 OLLAMA_URL = _read("NEURAXAI_OLLAMA_URL", "http://localhost:11434", _base_url)
