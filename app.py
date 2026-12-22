@@ -73,6 +73,7 @@ from tools.files import list_approved_data_files
 from tools.pdf_tables import extract_pdf_tables, write_tables_xlsx
 from tools.cleaning import clean_file
 from tools.text_tools import count_text
+from tools.web_fetch import fetch_url
 from core.router import TOOL_CALL_FORMAT, proposed_tool_call, route
 
 
@@ -154,6 +155,18 @@ _TOOLS.register(Tool(
     "list_files", "List files inside NeuraXAi's approved data folder.",
     {"type":"object", "properties":{}, "additionalProperties":False}, SafetyTier.T0,
     list_approved_data_files,
+))
+_TOOLS.register(Tool(
+    "web_fetch",
+    "Fetch and extract readable text from a public http/https URL when web access is enabled.",
+    {
+        "type": "object",
+        "properties": {"url": {"type": "string"}},
+        "required": ["url"],
+        "additionalProperties": False,
+    },
+    SafetyTier.T1,
+    fetch_url,
 ))
 _TOOL_EXECUTOR = ToolExecutor(_TOOLS)
 
