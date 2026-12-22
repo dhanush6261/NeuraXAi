@@ -1,7 +1,6 @@
 """Static regression checks for the browser's chat-session handling."""
 
 from pathlib import Path
-import re
 import unittest
 
 

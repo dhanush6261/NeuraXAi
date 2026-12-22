@@ -1,7 +1,6 @@
 """End-to-end regression evidence for the Stage 7 release checkpoint."""
 
 import os
-import re
 import tempfile
 import unittest
 from pathlib import Path

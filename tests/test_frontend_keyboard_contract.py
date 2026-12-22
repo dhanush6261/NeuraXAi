@@ -1,7 +1,6 @@
 """Regression checks for frontend keyboard chat behavior."""
 
 from pathlib import Path
-import re
 import unittest
 
 

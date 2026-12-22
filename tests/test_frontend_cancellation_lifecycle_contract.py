@@ -1,7 +1,6 @@
 """Regression checks for frontend cancellation lifecycle behavior."""
 
 from pathlib import Path
-import re
 import unittest
 
 

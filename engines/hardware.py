@@ -1,7 +1,8 @@
 """Local hardware inspection and conservative model-fit recommendations."""
 
 import platform
-import subprocess
+# Fixed read-only nvidia-smi query only; no user input is passed.
+import subprocess  # nosec B404
 
 import psutil
 
@@ -11,7 +12,8 @@ _GIB = 1024 ** 3
 def _nvidia_gpus():
     """Return NVIDIA GPU details, or an empty list when nvidia-smi is unavailable."""
     try:
-        result = subprocess.run(
+        # Fixed executable and static arguments; missing nvidia-smi raises OSError.
+        result = subprocess.run(  # nosec B603 B607
             ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
             capture_output=True,
             text=True,

@@ -1,0 +1,3 @@
+[tool.ruff.lint]
+select = ["E", "F", "B"]
+ignore = ["E501", "E701", "E702", "B904", "B905"]

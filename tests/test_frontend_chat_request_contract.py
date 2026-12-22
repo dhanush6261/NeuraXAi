@@ -1,7 +1,6 @@
 """Regression checks for the browser-to-Flask chat request contract."""
 
 from pathlib import Path
-import re
 import unittest
 
 
