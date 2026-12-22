@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from multiprocessing import get_context
 from queue import Empty
 
+from safety import kill_switch
 from safety.audit import AuditLog
 from safety.policy import authorize
 
@@ -27,7 +28,19 @@ class ToolExecutor:
         self.timeout_seconds = timeout_seconds
         self.max_calls_per_turn = max_calls_per_turn
 
-    def execute(self, name, arguments, *, approval_token=None, approval_gate=None, calls_this_turn=0):
+    def execute(
+        self,
+        name,
+        arguments,
+        *,
+        approval_token=None,
+        approval_gate=None,
+        calls_this_turn=0,
+        dry_run=False,
+    ):
+        if kill_switch.is_killed():
+            self.audit_log.write(tool=name, arguments=arguments, outcome="killed")
+            return ToolResult(False, error="emergency stop is active")
         tool = self.registry.get(name)
         if tool is None:
             return ToolResult(False, error="unknown tool")
@@ -46,6 +59,17 @@ class ToolExecutor:
         decision = authorize(name, tool.tier, arguments, approved=approved, audit_log=self.audit_log)
         if not decision.allowed:
             return ToolResult(False, error=decision.reason)
+        if dry_run:
+            self.audit_log.write(tool=name, arguments=arguments, outcome="dry_run")
+            return ToolResult(
+                True,
+                output={
+                    "dry_run": True,
+                    "tool": name,
+                    "tier": tool.tier.value,
+                    "arguments": arguments,
+                },
+            )
         # A thread cannot be safely killed in Python. Run tools in a child
         # process instead, so a timeout really terminates the running code.
         context = get_context("spawn")

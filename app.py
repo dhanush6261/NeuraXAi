@@ -63,7 +63,9 @@ from core.voice import VoiceUnavailableError, synthesize_speech, transcribe_audi
 from engines.model_router import choose_model, first_token_with_fallback
 from engines.hardware import recommend_models, system_info
 from engines.metrics import model_stats, record_request
+from safety import kill_switch
 from safety.audit import AuditLog
+from safety.journal import UndoJournal
 from safety.policy import SafetyTier
 from tools.calculator import evaluate
 from tools.executor import ToolExecutor
@@ -238,6 +240,35 @@ def stats():
 def audit():
     """Show local tool-policy decisions; tools are added in the next task."""
     return jsonify(records=AuditLog().read())
+
+
+@app.route("/safety/status", methods=["GET"])
+def safety_status_route():
+    return jsonify(
+        kill_switch=kill_switch.status(),
+        journal_count=len(UndoJournal().read(limit=500)),
+    )
+
+
+@app.route("/safety/emergency-stop", methods=["POST"])
+def safety_emergency_stop_route():
+    data = request.get_json(silent=True) or {}
+    reason = data.get("reason") if isinstance(data, dict) else None
+    state = kill_switch.activate(reason=reason or "manual emergency stop")
+    AuditLog().write(tool="emergency_stop", arguments={"reason": state["reason"]}, outcome="activated")
+    return jsonify(kill_switch=state)
+
+
+@app.route("/safety/resume", methods=["POST"])
+def safety_resume_route():
+    state = kill_switch.reset()
+    AuditLog().write(tool="emergency_stop", arguments={}, outcome="reset")
+    return jsonify(kill_switch=state)
+
+
+@app.route("/safety/journal", methods=["GET"])
+def safety_journal_route():
+    return jsonify(entries=UndoJournal().read())
 
 
 @app.route("/sessions", methods=["GET", "POST"])
