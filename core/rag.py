@@ -4,6 +4,7 @@ from contextlib import closing
 import hashlib
 import json
 import math
+import re
 import sqlite3
 
 from core import db, llm, memory
@@ -192,9 +193,16 @@ def delete_document(document_id):
     return cursor.rowcount == 1
 
 
+def _fts_or_query(query):
+    """Build a safe FTS5 OR query from plain words so natural questions match relevant chunks."""
+    words = re.findall(r"[A-Za-z0-9_]+|[^\x00-\x7f\s.,!?;:\"'()\[\]{}]+", query or "")
+    terms = [f'"{w}"*' for w in words if len(w) >= 2]
+    return " OR ".join(terms[:12])
+
+
 def search_chunks_fts(query, *, limit=5):
     """Search Knowledge Base chunks safely using FTS5 plain-word matching."""
-    fts_query = memory._fts_query(query)
+    fts_query = _fts_or_query(query)
     if not fts_query or limit < 1:
         return []
     with closing(db.connect(memory.db_path(), memory.MEMORY_FILE)) as conn:
@@ -290,3 +298,22 @@ def search_kb(query, *, limit=5, embedder=None):
 
     ranked = sorted(candidates.values(), key=lambda item: item["score"], reverse=True)
     return ranked[:limit]
+
+
+def format_kb_context(hits, *, max_tokens=1024):
+    """Format retrieved KB chunks with source citations within a token budget."""
+    if not hits or max_tokens < 1:
+        return ""
+    blocks = []
+    used_tokens = 0
+    for item in hits:
+        block = f"[Source: {item['filename']}, chunk #{item['chunk_index'] + 1}]\n{item['content']}"
+        tokens = estimate_tokens(block)
+        if blocks and used_tokens + tokens > max_tokens:
+            break
+        if not blocks and tokens > max_tokens:
+            blocks.append(block[: max(1, max_tokens * 3)])
+            break
+        blocks.append(block)
+        used_tokens += tokens
+    return "\n\n".join(blocks)

@@ -122,7 +122,8 @@ def delete_output(filename):
     return True
 
 
-def extract_upload(filename, max_tokens):
+def extract_full_upload(filename):
+    """Extract full readable text from one validated upload without context-token capping."""
     path = upload_path(filename)
     if not path.is_file() or path.is_symlink():
         raise ValueError("uploaded file not found")
@@ -130,9 +131,11 @@ def extract_upload(filename, max_tokens):
         raise ValueError("uploaded file exceeds the allowed size")
     if path.suffix.lower() in {".csv", ".txt"}:
         try:
-            text = path.read_text(encoding="utf-8-sig")
+            return path.read_text(encoding="utf-8-sig")
         except UnicodeDecodeError as error:
             raise ValueError("file must be valid UTF-8 text") from error
-    else:
-        text = extract_document(path)
-    return cap_text(text, max_tokens)
+    return extract_document(path)
+
+
+def extract_upload(filename, max_tokens):
+    return cap_text(extract_full_upload(filename), max_tokens)
