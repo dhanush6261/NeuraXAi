@@ -88,7 +88,8 @@ class TestModelFallback(unittest.TestCase):
             yield "fallback reply"
 
         windows = {"qwen3.5:4b": 8192, "phi3:mini": 4096, "small:1b": 2048}
-        resolve = lambda name: {"name": name, "context_tokens": windows[name], "options": {"num_ctx": windows[name]}}
+        def resolve(name):
+            return {"name": name, "context_tokens": windows[name], "options": {"num_ctx": windows[name]}}
         for fallback in ("phi3:mini", "small:1b"):  # the default model, and another installed model
             with self.subTest(fallback=fallback), mock.patch.object(config, "MODEL", "phi3:mini"), \
                     mock.patch.object(config, "FALLBACK_MODEL", fallback), \

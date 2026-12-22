@@ -96,10 +96,11 @@ class OllamaEngine(Engine):
         return OllamaEngine(model=model, base_url=self._base_url)
 
     def list_models(self, *, timeout=None):
+        request_timeout = (config.CONNECT_TIMEOUT, config.READ_TIMEOUT) if timeout is None else timeout
         try:
             response = requests.get(
                 f"{self.base_url}/api/tags",
-                timeout=timeout or (config.CONNECT_TIMEOUT, config.READ_TIMEOUT),
+                timeout=request_timeout,
             )
         except (requests.ConnectionError, requests.Timeout) as err:
             raise self._unreachable() from err

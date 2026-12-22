@@ -1,5 +1,4 @@
 """Capped file listing inside explicitly approved folders."""
-from pathlib import Path
 from safety.paths import allowed_path
 from core import config
 def list_files(path, roots, limit=200):

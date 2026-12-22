@@ -30,7 +30,6 @@ from core.llm import OllamaError, ask_llm, ask_llm_stream, list_models, resolve_
 from core.memory import (
     create_session,
     delete_session,
-    get_history,
     get_facts,
     get_session_messages,
     get_session_summary,
