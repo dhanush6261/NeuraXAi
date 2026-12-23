@@ -82,6 +82,8 @@ from tools.web_fetch import fetch_url
 from tools.web_search import format_web_context, search_web, web_search_text
 from tools.windows_automation import create_note, launch_app, list_allowed_apps
 from tools.mcp_client import MCPServerRegistry, invoke_mcp_tool
+from tools.batch import run_batch
+from tools.invoice import extract_invoice_from_upload
 from core.router import TOOL_CALL_FORMAT, proposed_tool_call, route
 
 
@@ -377,6 +379,40 @@ def mcp_call_route():
     except (ValueError, TimeoutError, RuntimeError) as exc:
         return jsonify(error=str(exc)), 502
     return jsonify(result=result)
+
+
+@app.route("/invoice/extract", methods=["POST"])
+def extract_invoice_route():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("upload"), str) or not data["upload"].strip():
+        return jsonify(error="upload filename is required"), 400
+    try:
+        out = extract_invoice_from_upload(data["upload"].strip())
+    except FileNotFoundError:
+        return jsonify(error="upload not found"), 404
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    return jsonify(
+        invoice=out["invoice"],
+        output_filename=out["output_filename"],
+        download_url=f"/outputs/{out['output_filename']}",
+    )
+
+
+@app.route("/batch/process", methods=["POST"])
+def batch_process_route():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Request body must be JSON"), 400
+    uploads = data.get("uploads")
+    action = data.get("action", "extract")
+    try:
+        summary = run_batch(uploads, action=action)
+    except PermissionError as exc:
+        return jsonify(error=str(exc)), 403
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    return jsonify(summary)
 
 
 @app.route("/sessions", methods=["GET", "POST"])
