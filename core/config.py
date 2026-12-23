@@ -159,4 +159,7 @@ MAX_VOICE_BYTES = _read(
 AUTOMATION_ENABLED = _read("NEURAXAI_AUTOMATION_ENABLED", False, _boolean)
 MCP_ENABLED = _read("NEURAXAI_MCP_ENABLED", False, _boolean)
 MCP_TIMEOUT = _read("NEURAXAI_MCP_TIMEOUT", 10.0, _timeout)
+CLOUD_ENABLED = _read("NEURAXAI_CLOUD_ENABLED", False, _boolean)
+CLOUD_BASE_URL = _read("NEURAXAI_CLOUD_BASE_URL", "https://api.openai.com/v1", _base_url)
+CLOUD_MODEL = _read("NEURAXAI_CLOUD_MODEL", "gpt-4o-mini", _model)
 DATA_DIR = _read("NEURAXAI_DATA_DIR", str(_PROJECT_ROOT / "data"), _data_dir)

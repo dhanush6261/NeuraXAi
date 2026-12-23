@@ -62,12 +62,15 @@ from core.summary import maybe_summarize
 from core.voice import VoiceUnavailableError, synthesize_speech, transcribe_audio, voice_status
 from core.workflows import abort_workflow, create_workflow, list_workflows, run_workflow
 from engines.model_router import choose_model, first_token_with_fallback
+from engines.cloud_engine import CloudEngine, CloudPrivacyError
+from engines.base import EngineError
 from engines.hardware import recommend_models, system_info
 from engines.metrics import model_stats, record_request
 from safety import kill_switch
 from safety.audit import AuditLog
 from safety.journal import UndoJournal
 from safety.policy import SafetyTier
+from safety.secrets import get_secret, mask_secret
 from tools.calculator import evaluate
 from tools.executor import ToolExecutor
 from tools.registry import Tool, ToolRegistry
@@ -413,6 +416,37 @@ def batch_process_route():
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
     return jsonify(summary)
+
+
+@app.route("/hybrid/status", methods=["GET"])
+def hybrid_status_route():
+    secret = get_secret("CLOUD_API_KEY")
+    return jsonify(
+        cloud_enabled=config.CLOUD_ENABLED,
+        cloud_model=config.CLOUD_MODEL,
+        api_key_configured=bool(secret),
+        masked_key=mask_secret(secret),
+    )
+
+
+@app.route("/hybrid/chat", methods=["POST"])
+def hybrid_chat_route():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Request body must be JSON"), 400
+    consent = data.get("consent", False) is True
+    message = data.get("message")
+    if not isinstance(message, str) or not message.strip():
+        return jsonify(error="message is required"), 400
+    model = data.get("model") if isinstance(data.get("model"), str) else None
+    engine = CloudEngine(model=model, consent=consent)
+    try:
+        reply = engine.chat([{"role": "user", "content": message.strip()}])
+    except CloudPrivacyError as exc:
+        return jsonify(error=str(exc)), 403
+    except EngineError as exc:
+        return jsonify(error=str(exc)), 502
+    return jsonify(reply=reply, model=engine.model)
 
 
 @app.route("/sessions", methods=["GET", "POST"])
