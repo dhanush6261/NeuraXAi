@@ -60,6 +60,7 @@ from core.rag import (
 from core.tokens import message_tokens
 from core.summary import maybe_summarize
 from core.voice import VoiceUnavailableError, synthesize_speech, transcribe_audio, voice_status
+from core.workflows import abort_workflow, create_workflow, list_workflows, run_workflow
 from engines.model_router import choose_model, first_token_with_fallback
 from engines.hardware import recommend_models, system_info
 from engines.metrics import model_stats, record_request
@@ -301,6 +302,49 @@ def safety_resume_route():
 @app.route("/safety/journal", methods=["GET"])
 def safety_journal_route():
     return jsonify(entries=UndoJournal().read())
+
+
+@app.route("/workflows", methods=["GET"])
+def list_workflows_route():
+    return jsonify(workflows=list_workflows())
+
+
+@app.route("/workflows", methods=["POST"])
+def create_workflow_route():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Request body must be JSON"), 400
+    goal = data.get("goal")
+    steps = data.get("steps")
+    max_steps = data.get("max_steps", 5)
+    try:
+        wf = create_workflow(goal, steps, max_steps=max_steps)
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    return jsonify(workflow=wf), 201
+
+
+@app.route("/workflows/<workflow_id>/run", methods=["POST"])
+def run_workflow_route(workflow_id):
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify(error="Request body must be JSON"), 400
+    wf = run_workflow(
+        workflow_id,
+        executor=_TOOL_EXECUTOR,
+        approval_tokens=data.get("approval_tokens"),
+    )
+    if wf is None:
+        return jsonify(error="workflow not found"), 404
+    return jsonify(workflow=wf)
+
+
+@app.route("/workflows/<workflow_id>/abort", methods=["POST"])
+def abort_workflow_route(workflow_id):
+    wf = abort_workflow(workflow_id)
+    if wf is None:
+        return jsonify(error="workflow not found"), 404
+    return jsonify(workflow=wf)
 
 
 @app.route("/sessions", methods=["GET", "POST"])

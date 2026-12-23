@@ -33,7 +33,7 @@ class RagKnowledgeBaseTests(unittest.TestCase):
                 row[0]
                 for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
             }
-        self.assertEqual(version, 5)
+        self.assertGreaterEqual(version, 5)
         self.assertTrue({"kb_documents", "kb_chunks", "kb_chunks_fts"}.issubset(tables))
 
     def test_v4_database_migrates_to_v5_preserving_existing_data(self):
@@ -52,7 +52,7 @@ class RagKnowledgeBaseTests(unittest.TestCase):
         with closing(db.connect(self.db_file)) as conn:
             version = conn.execute("PRAGMA user_version").fetchone()[0]
             tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
-        self.assertEqual(version, 5)
+        self.assertGreaterEqual(version, 5)
         self.assertIn("kb_documents", tables)
         self.assertIn("kb_chunks_fts", tables)
 

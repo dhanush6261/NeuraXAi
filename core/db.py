@@ -205,7 +205,8 @@ def _create_schema(conn):
     """)
     _create_request_stats(conn)
     _create_kb_schema(conn)
-    conn.execute("PRAGMA user_version = 5")
+    _create_workflows_schema(conn)
+    conn.execute("PRAGMA user_version = 6")
 
 
 
@@ -232,6 +233,25 @@ def _migrate(conn):
     if version < 5:
         _create_kb_schema(conn)
         conn.execute("PRAGMA user_version = 5")
+        version = 5
+    if version < 6:
+        _create_workflows_schema(conn)
+        conn.execute("PRAGMA user_version = 6")
+
+
+def _create_workflows_schema(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS workflows (
+            id TEXT PRIMARY KEY,
+            goal TEXT NOT NULL,
+            status TEXT NOT NULL,
+            steps_json TEXT NOT NULL,
+            max_steps INTEGER NOT NULL,
+            current_step INTEGER NOT NULL DEFAULT 0,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        )
+    """)
 
 
 def _create_request_stats(conn):
