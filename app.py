@@ -81,6 +81,7 @@ from tools.text_tools import count_text
 from tools.web_fetch import fetch_url
 from tools.web_search import format_web_context, search_web, web_search_text
 from tools.windows_automation import create_note, launch_app, list_allowed_apps
+from tools.mcp_client import MCPServerRegistry, invoke_mcp_tool
 from core.router import TOOL_CALL_FORMAT, proposed_tool_call, route
 
 
@@ -219,6 +220,7 @@ _TOOLS.register(Tool(
     create_note,
 ))
 _TOOL_EXECUTOR = ToolExecutor(_TOOLS)
+_MCP_SERVERS = MCPServerRegistry()
 
 
 @app.errorhandler(413)
@@ -345,6 +347,36 @@ def abort_workflow_route(workflow_id):
     if wf is None:
         return jsonify(error="workflow not found"), 404
     return jsonify(workflow=wf)
+
+
+@app.route("/mcp/servers", methods=["GET"])
+def mcp_servers_route():
+    return jsonify(enabled=config.MCP_ENABLED, servers=_MCP_SERVERS.list_servers())
+
+
+@app.route("/mcp/call", methods=["POST"])
+def mcp_call_route():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Request body must be JSON"), 400
+    server_name = data.get("server")
+    tool_name = data.get("tool")
+    arguments = data.get("arguments", {})
+    approved = bool(data.get("approved", False))
+    if not isinstance(server_name, str) or not isinstance(tool_name, str) or not tool_name.strip():
+        return jsonify(error="server and tool are required"), 400
+    if not isinstance(arguments, dict):
+        return jsonify(error="arguments must be an object"), 400
+    server = _MCP_SERVERS.get(server_name)
+    if server is None:
+        return jsonify(error="unknown MCP server"), 404
+    try:
+        result = invoke_mcp_tool(server, tool_name.strip(), arguments, approved=approved)
+    except PermissionError as exc:
+        return jsonify(error=str(exc)), 403
+    except (ValueError, TimeoutError, RuntimeError) as exc:
+        return jsonify(error=str(exc)), 502
+    return jsonify(result=result)
 
 
 @app.route("/sessions", methods=["GET", "POST"])
