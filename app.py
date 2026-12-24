@@ -458,6 +458,28 @@ def hybrid_status_route():
     )
 
 
+@app.route("/setup/status", methods=["GET"])
+def setup_status_route():
+    hw = system_info()
+    try:
+        installed = [item["name"] for item in list_models()]
+        ollama_ready = len(installed) > 0
+    except OllamaError:
+        installed = []
+        ollama_ready = False
+    cloud_ready = bool(config.CLOUD_ENABLED and get_secret("CLOUD_API_KEY"))
+    ram_gb = hw.get("ram_gb") or 0
+    tiny_model = "qwen2.5:1.5b" if ram_gb and ram_gb < 10 else config.MODEL
+    return jsonify(
+        ollama_ready=ollama_ready,
+        installed_models=installed,
+        recommended_tiny_model=tiny_model,
+        cloud_ready=cloud_ready,
+        needs_setup=not (ollama_ready or cloud_ready),
+        hardware=hw,
+    )
+
+
 @app.route("/hybrid/chat", methods=["POST"])
 def hybrid_chat_route():
     data = request.get_json(silent=True)
