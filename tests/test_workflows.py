@@ -64,7 +64,7 @@ class WorkflowTests(unittest.TestCase):
         registry = ToolRegistry()
         registry.register(Tool("step_a", "Step A", {"type": "object", "properties": {}}, SafetyTier.T0, _step_a))
         registry.register(Tool("step_b", "Step B", {"type": "object", "properties": {}}, SafetyTier.T2, _step_b))
-        executor = ToolExecutor(registry)
+        executor = ToolExecutor(registry, timeout_seconds=10.0)
 
         wf = create_workflow(
             "Two step approval flow",
