@@ -45,7 +45,7 @@ class ProductionReadinessTests(unittest.TestCase):
                 patch.object(memory, "db_path", return_value=dst_db),
             ):
                 with closing(db.connect(dst_db)) as conn:
-                    self.assertEqual(conn.execute("PRAGMA user_version").fetchone(), (7,))
+                    self.assertEqual(conn.execute("PRAGMA user_version").fetchone(), (8,))
                 self.assertIn("Remember my goal is v1.0.0", memory.get_history(session_id=sid))
                 self.assertEqual(memory.get_facts().get("goals"), ["ship v1.0.0"])
                 self.assertEqual(len(workflows.list_workflows()), 1)

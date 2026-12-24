@@ -148,8 +148,47 @@ class TestMultiUserIsolation(unittest.TestCase):
         self.assertIn('id="auth-forgot-btn"', html)
         self.assertIn('id="auth-forgot-help"', html)
         self.assertIn('id="account-change-pw-btn"', html)
+        self.assertIn('id="queue-status-pill"', html)
         self.assertIn("/auth/change-password", js)
         self.assertIn("/auth/forgot-password", js)
+        self.assertIn("/queue/status", js)
+
+    def test_per_user_kb_isolation(self):
+        from core import rag
+
+        self.admin_client.post("/auth/register", json={"username": "ramu", "password": "ramu-password"})
+        self.admin_client.post("/auth/register", json={"username": "sita", "password": "sita-password"})
+        self.client_a.post("/auth/login", json={"username": "ramu", "password": "ramu-password"})
+        self.client_b.post("/auth/login", json={"username": "sita", "password": "sita-password"})
+
+        # Ramu indexes a private KB document (user_id=2), Sita indexes hers (user_id=3)
+        ramu_id = self.client_a.get("/auth/me").get_json()["user"]["id"]
+        sita_id = self.client_b.get("/auth/me").get_json()["user"]["id"]
+        doc_r = rag.index_document(
+            "ramu_secret.txt",
+            "Project Apollo budget is 50 lakhs.",
+            embedder=lambda texts: None,
+            user_id=ramu_id,
+        )
+        rag.index_document(
+            "sita_notes.txt",
+            "Project Zeus deadline is Friday.",
+            embedder=lambda texts: None,
+            user_id=sita_id,
+        )
+
+        docs_r = self.client_a.get("/kb/documents").get_json()["documents"]
+        docs_s = self.client_b.get("/kb/documents").get_json()["documents"]
+        self.assertEqual([d["filename"] for d in docs_r], ["ramu_secret.txt"])
+        self.assertEqual([d["filename"] for d in docs_s], ["sita_notes.txt"])
+
+        # Sita cannot query or delete Ramu's KB document
+        sita_hits = self.client_b.post("/kb/query", json={"query": "Apollo"}).get_json()["results"]
+        self.assertEqual(sita_hits, [])
+        ramu_hits = self.client_a.post("/kb/query", json={"query": "Apollo"}).get_json()["results"]
+        self.assertTrue(len(ramu_hits) >= 1)
+        self.assertEqual(self.client_b.delete(f"/kb/documents/{doc_r['document_id']}").status_code, 404)
+        self.assertEqual(self.client_a.delete(f"/kb/documents/{doc_r['document_id']}").status_code, 204)
 
     def test_user_self_service_change_and_forgot_password(self):
         created = self.admin_client.post(

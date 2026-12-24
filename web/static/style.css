@@ -658,6 +658,22 @@ body {
   display: none;
 }
 
+.queue-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+.queue-status-pill[hidden] {
+  display: none;
+}
+
 .setup-wizard {
   margin: 0 auto 12px;
   width: min(880px, calc(100% - 36px));
