@@ -4,11 +4,16 @@ import logging
 import math
 import os
 from pathlib import Path
+import sys
 from urllib.parse import urlsplit
 
 
 _LOGGER = logging.getLogger(__name__)
-_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+_PROJECT_ROOT = (
+    Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parents[1]
+)
 
 
 def _read(name, default, parse):

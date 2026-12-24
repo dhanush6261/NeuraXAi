@@ -106,10 +106,17 @@ class _Request(Request):
         return super().max_content_length
 
 
+def _resource_path(relative: str) -> str:
+    base = getattr(sys, "_MEIPASS", None)
+    if base:
+        return os.path.join(base, relative)
+    return relative
+
+
 app = Flask(
     __name__,
-    template_folder="web/templates",
-    static_folder="web/static"
+    template_folder=_resource_path("web/templates"),
+    static_folder=_resource_path("web/static"),
 )
 app.request_class = _Request
 app.secret_key = os.environ.get("NEURAXAI_SESSION_SECRET") or secrets.token_hex(32)
