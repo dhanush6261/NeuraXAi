@@ -26,6 +26,11 @@ data/
 .pytest_cache/
 .coverage
 
+# PyInstaller build artifacts
+build/
+dist/
+*.spec
+
 # Operating system files
 .DS_Store
 Thumbs.db
