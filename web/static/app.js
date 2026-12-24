@@ -1561,6 +1561,18 @@ if (createUserBtn) {
   });
 }
 
+document.querySelectorAll(".password-toggle-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const targetId = btn.getAttribute("data-target");
+    const field = targetId ? document.getElementById(targetId) : null;
+    if (!field) return;
+    const reveal = field.type === "password";
+    field.type = reveal ? "text" : "password";
+    btn.textContent = reveal ? "🙈" : "👁";
+    btn.setAttribute("aria-label", reveal ? "Hide password" : "Show password");
+  });
+});
+
 void refreshAuthState();
 
 sendBtn.addEventListener("click", () => {
