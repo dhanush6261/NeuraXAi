@@ -346,6 +346,67 @@ if (composerPlusBtn && composerPlusMenu) {
   });
 }
 
+const lanLockModal = document.getElementById("lan-lock-modal");
+const lanLockSubtitle = document.getElementById("lan-lock-subtitle");
+const lanDeviceLabel = document.getElementById("lan-device-label");
+const lanPasscodeInput = document.getElementById("lan-passcode-input");
+const lanLoginBtn = document.getElementById("lan-login-btn");
+const lanLockError = document.getElementById("lan-lock-error");
+const lanDeviceKey = "neuraxai.lan_device_id";
+
+async function checkLanAccess() {
+  if (!lanLockModal) return;
+  try {
+    const res = await fetch("/lan/status");
+    if (!res.ok) return;
+    const status = await res.json();
+    if (!status.lan_mode || (status.authenticated && status.approved)) {
+      lanLockModal.hidden = true;
+      return;
+    }
+    lanLockModal.hidden = false;
+    if (status.authenticated && !status.approved && lanLockSubtitle) {
+      lanLockSubtitle.textContent = "Passcode accepted. Waiting for Host PC owner approval…";
+    }
+  } catch {}
+}
+
+if (lanLoginBtn) {
+  lanLoginBtn.addEventListener("click", async () => {
+    if (lanLockError) lanLockError.textContent = "";
+    let savedId = "";
+    try { savedId = localStorage.getItem(lanDeviceKey) || ""; } catch {}
+    try {
+      const res = await fetch("/lan/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          passcode: lanPasscodeInput?.value || "",
+          label: lanDeviceLabel?.value || "Office Browser",
+          device_id: savedId || undefined,
+        }),
+      });
+      const payload = await res.json();
+      if (!res.ok) {
+        if (lanLockError) lanLockError.textContent = payload.error || "Access denied.";
+        return;
+      }
+      if (payload.device?.id) {
+        try { localStorage.setItem(lanDeviceKey, payload.device.id); } catch {}
+      }
+      if (payload.approved) {
+        lanLockModal.hidden = true;
+        window.location.reload();
+      } else if (lanLockSubtitle) {
+        lanLockSubtitle.textContent = `Request sent (${payload.device?.id || ""}). Ask the Host PC owner to approve your device.`;
+      }
+    } catch {
+      if (lanLockError) lanLockError.textContent = "Could not reach Host PC.";
+    }
+  });
+}
+void checkLanAccess();
+
 function removeSuggestionChips() {
   document.querySelectorAll(".memory-suggestion").forEach((chip) => chip.remove());
 }

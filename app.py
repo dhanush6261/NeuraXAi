@@ -1,13 +1,15 @@
 
 import json
 import logging
+import os
 import re
+import secrets
 import socket
 import sys
 import time
 import uuid
 
-from flask import Flask, Request, Response, g, jsonify, render_template, request, send_file
+from flask import Flask, Request, Response, g, jsonify, render_template, request, send_file, session
 import requests
 
 from core import config, db, memory
@@ -66,7 +68,7 @@ from engines.cloud_engine import CloudEngine, CloudPrivacyError
 from engines.base import EngineError
 from engines.hardware import recommend_models, system_info
 from engines.metrics import model_stats, record_request
-from safety import kill_switch
+from safety import kill_switch, lan_auth
 from safety.audit import AuditLog
 from safety.journal import UndoJournal
 from safety.policy import SafetyTier
@@ -109,6 +111,9 @@ app = Flask(
     static_folder="web/static"
 )
 app.request_class = _Request
+app.secret_key = os.environ.get("NEURAXAI_SESSION_SECRET") or secrets.token_hex(32)
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 # Reject oversized bodies before they are read. A JSON-escaped character can
 # take up to 12 bytes ("\ud83d\ude00"), plus room for the other fields.
@@ -124,6 +129,17 @@ def _assign_request_id():
     else:
         g.request_id = uuid.uuid4().hex[:12]
     g.request_started = time.perf_counter()
+    if config.LAN_MODE:
+        remote_ip = request.remote_addr or ""
+        if not lan_auth.is_loopback_ip(remote_ip):
+            if request.path.startswith("/static/") or request.path in lan_auth.PUBLIC_LAN_PATHS:
+                return None
+            if any(request.path.startswith(prefix) for prefix in lan_auth.HOST_ONLY_PREFIXES):
+                return jsonify(error="Host PC permission required (host-only action)"), 403
+            if session.get("lan_auth") is not True:
+                return jsonify(error="LAN authentication required"), 401
+            if config.LAN_REQUIRE_HOST_APPROVAL and not lan_auth.is_device_approved(session.get("lan_device_id")):
+                return jsonify(error="Waiting for host owner approval"), 403
 
 
 @app.after_request
@@ -447,6 +463,85 @@ def hybrid_chat_route():
     except EngineError as exc:
         return jsonify(error=str(exc)), 502
     return jsonify(reply=reply, model=engine.model)
+
+
+@app.route("/lan/status", methods=["GET"])
+def lan_status_route():
+    remote_ip = request.remote_addr or ""
+    is_host = lan_auth.is_loopback_ip(remote_ip)
+    device_id = session.get("lan_device_id")
+    authenticated = is_host or (session.get("lan_auth") is True)
+    approved = is_host or (not config.LAN_REQUIRE_HOST_APPROVAL) or lan_auth.is_device_approved(device_id)
+    return jsonify(
+        lan_mode=config.LAN_MODE,
+        is_host=is_host,
+        authenticated=authenticated,
+        approved=approved,
+        require_host_approval=config.LAN_REQUIRE_HOST_APPROVAL,
+        device_id=device_id,
+    )
+
+
+@app.route("/lan/login", methods=["POST"])
+def lan_login_route():
+    remote_ip = request.remote_addr or ""
+    allowed, retry_after = lan_auth.check_rate_limit(remote_ip)
+    if not allowed:
+        return jsonify(error=f"Too many attempts. Retry in {retry_after}s"), 429
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Request body must be JSON"), 400
+    passcode = data.get("passcode", "")
+    if not lan_auth.verify_passcode(passcode):
+        lan_auth.record_failed_attempt(remote_ip)
+        AuditLog().write(tool="lan_login", arguments={"ip": remote_ip}, outcome="denied")
+        return jsonify(error="Invalid LAN passcode"), 401
+    lan_auth.clear_failed_attempts(remote_ip)
+    device = lan_auth.register_or_get_device(
+        data.get("device_id") or session.get("lan_device_id"),
+        label=data.get("label") or "Office Browser",
+        ip=remote_ip,
+    )
+    session["lan_auth"] = True
+    session["lan_device_id"] = device["id"]
+    AuditLog().write(tool="lan_login", arguments={"ip": remote_ip, "device": device["id"]}, outcome="allowed")
+    approved = (not config.LAN_REQUIRE_HOST_APPROVAL) or (device["status"] == "approved")
+    return jsonify(authenticated=True, approved=approved, device=device)
+
+
+@app.route("/lan/logout", methods=["POST"])
+def lan_logout_route():
+    session.pop("lan_auth", None)
+    return jsonify(authenticated=False)
+
+
+@app.route("/lan/devices", methods=["GET"])
+def lan_devices_route():
+    if not lan_auth.is_loopback_ip(request.remote_addr):
+        return jsonify(error="Host PC permission required"), 403
+    return jsonify(devices=lan_auth.list_devices())
+
+
+@app.route("/lan/devices/<device_id>/approve", methods=["POST"])
+def lan_approve_device_route(device_id):
+    if not lan_auth.is_loopback_ip(request.remote_addr):
+        return jsonify(error="Host PC permission required"), 403
+    device = lan_auth.set_device_status(device_id, "approved")
+    if device is None:
+        return jsonify(error="device not found"), 404
+    AuditLog().write(tool="lan_device_approve", arguments={"device": device_id}, outcome="approved")
+    return jsonify(device=device)
+
+
+@app.route("/lan/devices/<device_id>/revoke", methods=["POST"])
+def lan_revoke_device_route(device_id):
+    if not lan_auth.is_loopback_ip(request.remote_addr):
+        return jsonify(error="Host PC permission required"), 403
+    device = lan_auth.set_device_status(device_id, "revoked")
+    if device is None:
+        return jsonify(error="device not found"), 404
+    AuditLog().write(tool="lan_device_revoke", arguments={"device": device_id}, outcome="revoked")
+    return jsonify(device=device)
 
 
 @app.route("/sessions", methods=["GET", "POST"])
@@ -1183,12 +1278,21 @@ def is_port_in_use(host, port):
 
 
 def serve():
-    """Start NeuraXAi on 127.0.0.1 using Waitress in normal mode, or Flask debug server."""
+    """Start NeuraXAi on 127.0.0.1 (or 0.0.0.0 when LAN_MODE is explicitly enabled with a passcode)."""
     host = "127.0.0.1"
+    if config.LAN_MODE:
+        if not lan_auth.get_lan_passcode():
+            print(
+                "NEURAXAI_LAN_MODE=true requires NEURAXAI_LAN_PASSCODE (or NEURAXAI_SECRET_LAN_PASSCODE).",
+                file=sys.stderr,
+            )
+            raise SystemExit(1)
+        host = "0.0.0.0"  # nosec B104
     port = config.PORT
-    if is_port_in_use(host, port):
+    check_host = "127.0.0.1" if host == "0.0.0.0" else host  # nosec B104
+    if is_port_in_use(check_host, port):
         print(
-            f"Port {port} is already in use on {host}. Stop the existing process before starting NeuraXAi.",
+            f"Port {port} is already in use on {check_host}. Stop the existing process before starting NeuraXAi.",
             file=sys.stderr,
         )
         raise SystemExit(1)
@@ -1197,6 +1301,7 @@ def serve():
         return
     from waitress import serve as waitress_serve
 
+    print(f"NeuraXAi serving on http://{host}:{port}")
     _LOG.info("Serving NeuraXAi via Waitress on http://%s:%d", host, port)
     waitress_serve(app, host=host, port=port, threads=8)
 

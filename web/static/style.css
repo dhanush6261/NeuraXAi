@@ -364,6 +364,54 @@ body {
   color: #ffffff;
 }
 
+.lan-lock-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 17, 22, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.lan-lock-modal[hidden] {
+  display: none;
+}
+
+.lan-lock-card {
+  width: min(380px, calc(100% - 32px));
+  background: #2b2c36;
+  border: 1px solid #555768;
+  border-radius: 16px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lan-lock-card input {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #555768;
+  background: #202123;
+  color: #fff;
+}
+
+.lan-lock-card button {
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 0;
+  background: #19c37d;
+  color: #10241b;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lan-lock-error {
+  color: #fca5a5;
+  font-size: 13px;
+}
+
 .memory-control {
   display: inline-flex;
   align-items: center;
