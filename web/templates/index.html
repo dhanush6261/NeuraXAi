@@ -54,6 +54,12 @@
         <div id="memory-list"></div>
         <button id="clear-memory-btn" type="button">Delete all memory</button>
       </section>
+      <section id="lan-admin-panel" class="lan-admin-panel" hidden aria-label="LAN Host Admin">
+        <h2>LAN Admin</h2>
+        <div id="lan-admin-summary" class="lan-admin-summary"></div>
+        <button id="lan-refresh-btn" type="button">Refresh devices</button>
+        <div id="lan-device-list" class="lan-device-list"></div>
+      </section>
     </aside>
     <section class="chat-container">
       <div id="chat-box" class="chat-box">
@@ -155,6 +161,17 @@
       </footer>
     </section>
   </main>
+
+  <div id="lan-lock-modal" class="lan-lock-modal" hidden role="dialog" aria-modal="true" aria-labelledby="lan-lock-title">
+    <div class="lan-lock-card">
+      <h2 id="lan-lock-title">Office LAN Access Required</h2>
+      <p id="lan-lock-subtitle">Enter the Host PC passcode to request access.</p>
+      <input id="lan-device-label" type="text" placeholder="Your name or laptop (e.g. Desk 2)" autocomplete="off" />
+      <input id="lan-passcode-input" type="password" placeholder="Host passcode" autocomplete="current-password" />
+      <button id="lan-login-btn" type="button">Unlock / Request Approval</button>
+      <div id="lan-lock-error" class="lan-lock-error" aria-live="polite"></div>
+    </div>
+  </div>
 
   <!-- JS -->
   <script src="/static/app.js"></script>

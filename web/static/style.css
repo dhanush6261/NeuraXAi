@@ -364,6 +364,106 @@ body {
   color: #ffffff;
 }
 
+.lan-lock-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 17, 22, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.lan-lock-modal[hidden] {
+  display: none;
+}
+
+.lan-lock-card {
+  width: min(380px, calc(100% - 32px));
+  background: #2b2c36;
+  border: 1px solid #555768;
+  border-radius: 16px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lan-lock-card input {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #555768;
+  background: #202123;
+  color: #fff;
+}
+
+.lan-lock-card button {
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 0;
+  background: #19c37d;
+  color: #10241b;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lan-lock-error {
+  color: #fca5a5;
+  font-size: 13px;
+}
+
+.lan-admin-panel {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #444;
+  display: grid;
+  gap: 8px;
+}
+
+.lan-admin-panel[hidden] {
+  display: none;
+}
+
+.lan-admin-panel h2 {
+  font-size: 14px;
+  color: #e5e7eb;
+}
+
+.lan-admin-summary {
+  font-size: 12px;
+  color: #c5c6ce;
+}
+
+.lan-device-list {
+  display: grid;
+  gap: 6px;
+}
+
+.lan-device-row {
+  background: #2b2c36;
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 12px;
+  display: grid;
+  gap: 4px;
+}
+
+.lan-device-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.lan-device-actions button {
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 5px;
+  background: #3f4150;
+  color: #fff;
+  cursor: pointer;
+  font-size: 11px;
+}
+
 .memory-control {
   display: inline-flex;
   align-items: center;
