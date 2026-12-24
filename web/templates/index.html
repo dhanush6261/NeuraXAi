@@ -12,12 +12,14 @@
 
   <!-- Header -->
   <header class="header">
+    <button id="sidebar-toggle-btn" class="sidebar-toggle-btn" type="button" aria-label="Toggle sidebar" aria-expanded="false">☰</button>
     <h1>NeuraXAi</h1>
   </header>
 
 
   <!-- Chat Area -->
   <main class="app-layout">
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
     <aside class="session-sidebar" aria-label="Chat sessions" tabindex="0">
       <button id="new-chat-btn" type="button">+ New chat</button>
       <button id="memory-panel-btn" type="button">Memory</button>

@@ -27,6 +27,15 @@ class FrontendWebContractTests(unittest.TestCase):
         self.assertLess(html.index('class="chat-container"'), html.index('class="input-area"'))
         self.assertLess(html.index('class="input-area"'), html.rindex("</section>"))
 
+    def test_mobile_responsive_drawer_and_media_query_contract(self):
+        html = pathlib.Path("web/templates/index.html").read_text(encoding="utf-8")
+        css = pathlib.Path("web/static/style.css").read_text(encoding="utf-8")
+        js = pathlib.Path("web/static/app.js").read_text(encoding="utf-8")
+        self.assertIn('id="sidebar-toggle-btn"', html)
+        self.assertIn('id="sidebar-backdrop"', html)
+        self.assertIn("@media (max-width: 768px)", css)
+        self.assertIn("setSidebarOpen", js)
+
 
 if __name__ == "__main__":
     unittest.main()
