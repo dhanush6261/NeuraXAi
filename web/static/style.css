@@ -11,6 +11,7 @@ body {
   background: #343541;
   color: #ffffff;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -606,6 +607,10 @@ body {
     bottom: 0;
     left: 0;
     width: min(280px, 82vw);
+    height: 100dvh;
+    max-height: none;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     z-index: 60;
     transform: translateX(-100%);
     transition: transform 0.2s ease;
@@ -743,26 +748,6 @@ body {
 }
 
 /* Mobile responsiveness */
-@media (max-width: 600px) {
-  .app-layout {
-    flex-direction: column;
-  }
-
-  .session-sidebar {
-    width: 100%;
-    flex-basis: auto;
-    max-height: 150px;
-    border-right: 0;
-    border-bottom: 1px solid #444;
-  }
-
-  .message,
-  .ai,
-  .user {
-    max-width: 90%;
-  }
-}
-
 /* Animations */
 @keyframes fadeIn {
   from {
