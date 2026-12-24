@@ -62,6 +62,26 @@
       </section>
     </aside>
     <section class="chat-container">
+      <div id="setup-wizard" class="setup-wizard" hidden role="region" aria-label="First-run setup">
+        <div class="setup-wizard-header">
+          <strong>AI Engine Setup</strong>
+          <button id="setup-dismiss-btn" type="button" aria-label="Dismiss setup">×</button>
+        </div>
+        <p id="setup-wizard-body">
+          Local document tools (PDF → Excel, Cleaning, Calculator) work offline. To enable AI chat:
+        </p>
+        <div class="setup-wizard-options">
+          <div class="setup-option">
+            <strong>Option 1 (Offline Tiny Model):</strong>
+            <code id="setup-pull-cmd">ollama pull qwen2.5:1.5b</code>
+          </div>
+          <div class="setup-option">
+            <strong>Option 2 (Low-End PC / Cloud Hybrid):</strong>
+            <code>NEURAXAI_CLOUD_ENABLED=true</code> + <code>NEURAXAI_SECRET_CLOUD_API_KEY</code>
+          </div>
+        </div>
+        <button id="setup-recheck-btn" type="button">Recheck AI Engine</button>
+      </div>
       <div id="chat-box" class="chat-box">
         <!-- Messages render here -->
       </div>

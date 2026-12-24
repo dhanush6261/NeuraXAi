@@ -471,6 +471,43 @@ if (lanLoginBtn) {
 }
 void checkLanAccess();
 
+const setupWizard = document.getElementById("setup-wizard");
+const setupPullCmd = document.getElementById("setup-pull-cmd");
+const setupRecheckBtn = document.getElementById("setup-recheck-btn");
+const setupDismissBtn = document.getElementById("setup-dismiss-btn");
+
+async function checkSetupStatus() {
+  if (!setupWizard) return;
+  try {
+    if (sessionStorage.getItem("neuraxai.setup_dismissed") === "true") return;
+  } catch {}
+  try {
+    const res = await fetch("/setup/status");
+    if (!res.ok) return;
+    const data = await res.json();
+    if (setupPullCmd && data.recommended_tiny_model) {
+      setupPullCmd.textContent = `ollama pull ${data.recommended_tiny_model}`;
+    }
+    setupWizard.hidden = !data.needs_setup;
+  } catch {}
+}
+
+if (setupDismissBtn && setupWizard) {
+  setupDismissBtn.addEventListener("click", () => {
+    setupWizard.hidden = true;
+    try { sessionStorage.setItem("neuraxai.setup_dismissed", "true"); } catch {}
+  });
+}
+
+if (setupRecheckBtn) {
+  setupRecheckBtn.addEventListener("click", async () => {
+    await checkSetupStatus();
+    if (typeof loadModels === "function") await loadModels();
+  });
+}
+
+void checkSetupStatus();
+
 function removeSuggestionChips() {
   document.querySelectorAll(".memory-suggestion").forEach((chip) => chip.remove());
 }
