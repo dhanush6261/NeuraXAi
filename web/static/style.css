@@ -576,7 +576,41 @@ body {
 
 .lan-lock-card .secondary-btn {
   background: #3a3f4b;
+  color: #fff;
   margin-top: 6px;
+}
+
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.password-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 38px;
+}
+
+.password-field .password-toggle-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: auto;
+  padding: 4px 6px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.password-field .password-toggle-btn:hover {
+  color: #fff;
 }
 
 .setup-wizard {

@@ -66,7 +66,10 @@
           <h3>Team Accounts</h3>
           <div class="admin-user-create">
             <input id="new-user-name" type="text" placeholder="Username" autocomplete="off" />
-            <input id="new-user-pass" type="password" placeholder="Password (4+ chars)" autocomplete="new-password" />
+            <div class="password-field">
+              <input id="new-user-pass" type="password" placeholder="Password (4+ chars)" autocomplete="new-password" />
+              <button type="button" class="password-toggle-btn" data-target="new-user-pass" aria-label="Show password">👁</button>
+            </div>
             <select id="new-user-role" aria-label="User role">
               <option value="member">member</option>
               <option value="admin">admin</option>
@@ -212,7 +215,10 @@
       <h2 id="lan-lock-title">Office LAN Access Required</h2>
       <p id="lan-lock-subtitle">Enter the Host PC passcode to request access.</p>
       <input id="lan-device-label" type="text" placeholder="Your name or laptop (e.g. Desk 2)" autocomplete="off" />
-      <input id="lan-passcode-input" type="password" placeholder="Host passcode" autocomplete="current-password" />
+      <div class="password-field">
+        <input id="lan-passcode-input" type="password" placeholder="Host passcode" autocomplete="new-password" />
+        <button type="button" class="password-toggle-btn" data-target="lan-passcode-input" aria-label="Show password">👁</button>
+      </div>
       <button id="lan-login-btn" type="button">Unlock / Request Approval</button>
       <div id="lan-lock-error" class="lan-lock-error" aria-live="polite"></div>
     </div>
@@ -262,8 +268,11 @@
     <div class="lan-lock-card">
       <h2 id="auth-login-title">Sign in to NeuraXAi</h2>
       <p>Sign in with your team account for private chats &amp; memory.</p>
-      <input id="auth-username-input" type="text" placeholder="Username" autocomplete="username" />
-      <input id="auth-password-input" type="password" placeholder="Password" autocomplete="current-password" />
+      <input id="auth-username-input" type="text" placeholder="Username" autocomplete="off" />
+      <div class="password-field">
+        <input id="auth-password-input" type="password" placeholder="Password" autocomplete="new-password" />
+        <button type="button" class="password-toggle-btn" data-target="auth-password-input" aria-label="Show password">👁</button>
+      </div>
       <button id="auth-login-submit-btn" type="button">Sign in</button>
       <button id="auth-login-cancel-btn" class="secondary-btn" type="button">Cancel</button>
       <div id="auth-login-error" class="lan-lock-error" aria-live="polite"></div>

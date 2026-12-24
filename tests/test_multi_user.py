@@ -143,6 +143,8 @@ class TestMultiUserIsolation(unittest.TestCase):
             self.assertIn(element_id, html)
         for endpoint in ("/auth/me", "/auth/login", "/auth/logout", "/auth/register", "/auth/users"):
             self.assertIn(endpoint, js)
+        self.assertIn("password-toggle-btn", html)
+        self.assertIn(".password-toggle-btn", js)
 
 
 if __name__ == "__main__":
