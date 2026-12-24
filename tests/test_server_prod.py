@@ -52,7 +52,12 @@ class ProductionServerTests(unittest.TestCase):
              mock.patch.object(config, "PORT", 5123), \
              mock.patch("waitress.serve") as waitress_mock:
             app_module.serve()
-        waitress_mock.assert_called_once_with(app_module.app, host="127.0.0.1", port=5123, threads=8)
+        waitress_mock.assert_called_once_with(
+            app_module.app,
+            host="127.0.0.1",
+            port=5123,
+            threads=app_module.config.WAITRESS_THREADS,
+        )
 
 
 if __name__ == "__main__":
