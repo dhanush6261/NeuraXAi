@@ -17,6 +17,12 @@ class FrontendWebContractTests(unittest.TestCase):
         self.assertIn('document.getElementById("web-toggle")', js)
         self.assertIn("use_web: true", js)
 
+    def test_style_css_wraps_footer_and_prevents_vertical_status_squeeze(self):
+        css = pathlib.Path("web/static/style.css").read_text(encoding="utf-8")
+        self.assertIn("flex-wrap: wrap;", css)
+        self.assertIn(".upload-status:empty", css)
+        self.assertIn("min-width: 220px;", css)
+
 
 if __name__ == "__main__":
     unittest.main()
