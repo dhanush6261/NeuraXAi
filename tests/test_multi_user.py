@@ -1,0 +1,133 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import app as neurax_app
+from core import memory, users
+from safety import lan_auth
+
+
+class TestMultiUserIsolation(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.legacy = Path(temp.name) / "memory.json"
+        self.patch_mem = mock.patch.object(memory, "MEMORY_FILE", str(self.legacy))
+        self.patch_mem.start()
+        self.addCleanup(self.patch_mem.stop)
+        lan_auth.clear_failed_attempts("127.0.0.1")
+        neurax_app.app.config["TESTING"] = True
+        self.client_a = neurax_app.app.test_client()
+        self.client_b = neurax_app.app.test_client()
+        self.admin_client = neurax_app.app.test_client()
+
+    def test_pbkdf2_user_creation_and_authentication(self):
+        alice = users.create_user("Alice", "secret-pass-1", role="member")
+        self.assertEqual(alice["username"], "alice")
+        self.assertEqual(alice["role"], "member")
+        self.assertNotIn("password_hash", alice)
+
+        auth_ok = users.authenticate_user("alice", "secret-pass-1")
+        self.assertIsNotNone(auth_ok)
+        self.assertEqual(auth_ok["id"], alice["id"])
+        self.assertIsNone(users.authenticate_user("alice", "wrong-pass"))
+
+        users.set_user_active(alice["id"], False)
+        self.assertIsNone(users.authenticate_user("alice", "secret-pass-1"))
+
+        with self.assertRaises(ValueError):
+            users.set_user_active(1, False)
+
+    def test_register_requires_admin_and_isolates_sessions_facts_search(self):
+        res_a = self.admin_client.post(
+            "/auth/register",
+            json={"username": "ramu", "password": "ramu-password", "role": "member"},
+        )
+        self.assertEqual(res_a.status_code, 201)
+        res_b = self.admin_client.post(
+            "/auth/register",
+            json={"username": "sita", "password": "sita-password", "role": "member"},
+        )
+        self.assertEqual(res_b.status_code, 201)
+
+        # Login as ramu and sita in separate clients
+        login_a = self.client_a.post(
+            "/auth/login",
+            json={"username": "ramu", "password": "ramu-password"},
+        )
+        self.assertEqual(login_a.status_code, 200)
+        login_b = self.client_b.post(
+            "/auth/login",
+            json={"username": "sita", "password": "sita-password"},
+        )
+        self.assertEqual(login_b.status_code, 200)
+
+        # Non-admin member cannot register or list users
+        self.assertEqual(
+            self.client_a.post(
+                "/auth/register",
+                json={"username": "hacker", "password": "password123"},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(self.client_a.get("/auth/users").status_code, 403)
+        self.assertEqual(self.admin_client.get("/auth/users").status_code, 200)
+
+        # Create separate sessions and send messages
+        sess_a = self.client_a.post("/sessions").get_json()["id"]
+        sess_b = self.client_b.post("/sessions").get_json()["id"]
+
+        # IDOR check: sita cannot read or delete ramu's session
+        self.assertEqual(self.client_b.get(f"/sessions/{sess_a}/messages").status_code, 404)
+        self.assertEqual(self.client_b.delete(f"/sessions/{sess_a}").status_code, 404)
+        self.assertEqual(
+            self.client_b.post("/chat", json={"session_id": sess_a, "message": "My name is Sita"}).status_code,
+            404,
+        )
+
+        # Each user saves their own name & facts
+        self.assertEqual(
+            self.client_a.post("/chat", json={"session_id": sess_a, "message": "My name is Ramu"}).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client_b.post("/chat", json={"session_id": sess_b, "message": "My name is Sita"}).status_code,
+            200,
+        )
+
+        self.assertIn(
+            "Ramu",
+            self.client_a.post("/chat", json={"session_id": sess_a, "message": "What is my name?"}).get_data(as_text=True),
+        )
+        self.assertIn(
+            "Sita",
+            self.client_b.post("/chat", json={"session_id": sess_b, "message": "What is my name?"}).get_data(as_text=True),
+        )
+
+        # Search isolation
+        ramu_search = self.client_a.get("/search?q=Sita").get_json()["results"]
+        self.assertEqual(ramu_search, [])
+        sita_search = self.client_b.get("/search?q=Sita").get_json()["results"]
+        self.assertTrue(len(sita_search) >= 1)
+
+        # Facts isolation
+        self.assertEqual(
+            self.client_a.post(
+                "/suggestions/approve",
+                json={"memory": True, "category": "skills", "value": "Python"},
+            ).status_code,
+            201,
+        )
+        facts_a = self.client_a.get("/facts").get_json()["facts"]
+        facts_b = self.client_b.get("/facts").get_json()["facts"]
+        self.assertTrue(any(f["value"] == "Python" for f in facts_a))
+        self.assertFalse(any(f["value"] == "Python" for f in facts_b))
+
+        # Logout restores default owner identity
+        self.assertEqual(self.client_a.post("/auth/logout").status_code, 200)
+        self.assertEqual(self.client_a.get("/auth/me").get_json()["user"]["id"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

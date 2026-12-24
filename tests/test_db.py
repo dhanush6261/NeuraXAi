@@ -37,10 +37,13 @@ class TestDatabase(unittest.TestCase):
         self.assertTrue(Path(memory.db_path()).is_file())
 
         with closing(db.connect(memory.db_path())) as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone(), (6,))
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone(), (7,))
             self.assertEqual(conn.execute("PRAGMA foreign_keys").fetchone(), (1,))
             tables = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
-            self.assertTrue({"sessions", "messages", "facts", "metadata", "workflows"} <= {name for (name,) in tables})
+            self.assertTrue(
+                {"sessions", "messages", "facts", "metadata", "workflows", "users", "user_facts"}
+                <= {name for (name,) in tables}
+            )
             self.assertEqual(conn.execute("SELECT id, title FROM sessions").fetchall(), [(1, "Default")])
 
     def test_import_preserves_full_history_facts_and_original_bytes(self):
