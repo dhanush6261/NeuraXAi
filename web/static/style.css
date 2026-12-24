@@ -642,13 +642,20 @@ body {
 }
 
 .auth-forgot-help {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   font-size: 12px;
   line-height: 1.45;
   color: #cbd5e1;
   background: #1c1f26;
   border: 1px solid #404655;
   border-radius: 8px;
-  padding: 8px 10px;
+  padding: 10px;
+}
+
+.auth-forgot-help[hidden] {
+  display: none;
 }
 
 .setup-wizard {

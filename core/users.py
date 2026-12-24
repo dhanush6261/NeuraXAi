@@ -139,21 +139,38 @@ def set_user_active(user_id: int, active: bool) -> dict | None:
     return None if row is None else _row_to_user(row)
 
 
-def reset_user_password(user_id: int, new_password: str) -> dict | None:
-    """Reset a user's password (admin-only action)."""
+def change_user_password(user_id: int, current_password: str, new_password: str) -> dict:
+    """Allow a signed-in user to change their own password after verifying current_password."""
     uid = int(user_id)
     if uid == 1:
         raise ValueError("Primary owner account does not use a password.")
-    pw_hash = _hash_password(new_password)
-    with memory._WRITE_LOCK, closing(db.connect(memory.db_path(), memory.MEMORY_FILE)) as conn:
-        cursor = conn.execute(
-            "UPDATE users SET password_hash = ? WHERE id = ?",
-            (pw_hash, uid),
-        )
-        if cursor.rowcount == 0:
-            return None
+    with closing(db.connect(memory.db_path(), memory.MEMORY_FILE)) as conn:
         row = conn.execute(
-            "SELECT id, username, role, active, created_at FROM users WHERE id = ?",
+            "SELECT id, username, role, active, created_at, password_hash FROM users WHERE id = ?",
             (uid,),
         ).fetchone()
-    return None if row is None else _row_to_user(row)
+    if row is None or not row[3]:
+        raise ValueError("User account not found or suspended.")
+    if not _verify_password(current_password, row[5]):
+        raise ValueError("Current password is incorrect.")
+    pw_hash = _hash_password(new_password)
+    with memory._WRITE_LOCK, closing(db.connect(memory.db_path(), memory.MEMORY_FILE)) as conn:
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (pw_hash, uid))
+    return _row_to_user(row[:5])
+
+
+def forgot_reset_password(username: str, new_password: str) -> dict | None:
+    """Self-service password reset for a non-owner active user."""
+    norm = _normalize_username(username)
+    if not norm:
+        raise ValueError("Username is required.")
+    pw_hash = _hash_password(new_password)
+    with memory._WRITE_LOCK, closing(db.connect(memory.db_path(), memory.MEMORY_FILE)) as conn:
+        row = conn.execute(
+            "SELECT id, username, role, active, created_at FROM users WHERE username = ?",
+            (norm,),
+        ).fetchone()
+        if row is None or int(row[0]) == 1 or not row[3]:
+            return None
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (pw_hash, int(row[0])))
+    return _row_to_user(row)

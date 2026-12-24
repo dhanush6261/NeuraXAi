@@ -613,20 +613,52 @@ def auth_user_active_route(user_id):
     return jsonify(user=user)
 
 
-@app.route("/auth/users/<int:user_id>/password", methods=["POST"])
-def auth_user_password_route(user_id):
-    if not _is_admin_request():
-        return jsonify(error="Admin permission required"), 403
+@app.route("/auth/change-password", methods=["POST"])
+def auth_change_password_route():
+    uid = _current_user_id()
+    if uid == 1 or session.get("user_id") is None:
+        return jsonify(error="Sign in with a team account first"), 401
     data = request.get_json(silent=True)
-    if not isinstance(data, dict) or not isinstance(data.get("password"), str):
-        return jsonify(error="password must be a string"), 400
+    if not isinstance(data, dict):
+        return jsonify(error="Request body must be JSON"), 400
+    current_pw = data.get("current_password", "")
+    new_pw = data.get("new_password", "")
+    if not isinstance(current_pw, str) or not isinstance(new_pw, str):
+        return jsonify(error="current_password and new_password must be strings"), 400
     try:
-        user = users.reset_user_password(user_id, data["password"])
+        user = users.change_user_password(uid, current_pw, new_pw)
+    except ValueError as err:
+        return jsonify(error=str(err)), 400
+    AuditLog().write(tool="auth_change_password", arguments={"user": user["username"]}, outcome="allowed")
+    return jsonify(user=user)
+
+
+@app.route("/auth/forgot-password", methods=["POST"])
+def auth_forgot_password_route():
+    remote_ip = request.remote_addr or ""
+    allowed, retry_after = lan_auth.check_rate_limit(remote_ip)
+    if not allowed:
+        return jsonify(error=f"Too many attempts. Retry in {retry_after}s"), 429
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Request body must be JSON"), 400
+    username = data.get("username", "")
+    new_pw = data.get("new_password", "")
+    host_passcode = data.get("host_passcode", "")
+    if not isinstance(username, str) or not isinstance(new_pw, str):
+        return jsonify(error="username and new_password must be strings"), 400
+    if config.LAN_MODE and not lan_auth.is_loopback_ip(remote_ip):
+        if not isinstance(host_passcode, str) or not lan_auth.verify_passcode(host_passcode):
+            lan_auth.record_failed_attempt(remote_ip)
+            return jsonify(error="Valid Host LAN passcode is required to reset password"), 401
+    try:
+        user = users.forgot_reset_password(username, new_pw)
     except ValueError as err:
         return jsonify(error=str(err)), 400
     if user is None:
-        return jsonify(error="User not found"), 404
-    AuditLog().write(tool="auth_reset_password", arguments={"user": user["username"]}, outcome="allowed")
+        return jsonify(error="Active team user not found"), 404
+    lan_auth.clear_failed_attempts(remote_ip)
+    AuditLog().write(tool="auth_forgot_password", arguments={"user": user["username"]}, outcome="allowed")
     return jsonify(user=user)
 
 
