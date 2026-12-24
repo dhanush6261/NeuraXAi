@@ -116,6 +116,10 @@ def register_or_get_device(device_id: str | None, *, label: str = "", ip: str = 
         existing = devices.get(clean_id)
         if existing is not None:
             existing["ip"] = ip or existing.get("ip", "")
+            if label and label.strip():
+                existing["label"] = clean_label
+            existing["logged_in"] = True
+            existing["last_seen"] = now
             existing["updated_at"] = now
             _save_devices(devices, path)
             return existing
@@ -124,12 +128,45 @@ def register_or_get_device(device_id: str | None, *, label: str = "", ip: str = 
             "label": clean_label,
             "ip": ip,
             "status": "pending",
+            "logged_in": True,
+            "last_seen": now,
             "requested_at": now,
             "updated_at": now,
         }
         devices[clean_id] = entry
         _save_devices(devices, path)
         return entry
+
+
+def touch_device(device_id: str | None, *, path=None) -> None:
+    """Update last_seen timestamp when an authenticated LAN device is active."""
+    if not device_id:
+        return
+    now = time.time()
+    with _LOCK:
+        devices = _load_devices(path)
+        entry = devices.get(device_id)
+        if entry is None:
+            return
+        if entry.get("logged_in") and (now - float(entry.get("last_seen") or 0)) < 10.0:
+            return
+        entry["logged_in"] = True
+        entry["last_seen"] = now
+        _save_devices(devices, path)
+
+
+def mark_logged_out(device_id: str | None, *, path=None) -> None:
+    """Mark a LAN device as explicitly logged out (offline)."""
+    if not device_id:
+        return
+    with _LOCK:
+        devices = _load_devices(path)
+        entry = devices.get(device_id)
+        if entry is None:
+            return
+        entry["logged_in"] = False
+        entry["updated_at"] = time.time()
+        _save_devices(devices, path)
 
 
 def set_device_status(device_id: str, status: str, *, path=None) -> dict | None:
@@ -141,6 +178,8 @@ def set_device_status(device_id: str, status: str, *, path=None) -> dict | None:
         if entry is None:
             return None
         entry["status"] = status
+        if status in ("suspended", "revoked"):
+            entry["logged_in"] = False
         entry["updated_at"] = time.time()
         _save_devices(devices, path)
         return entry
@@ -160,6 +199,7 @@ def device_summary(*, path=None) -> dict:
     devices = list_devices(path=path)
     return {
         "total": len(devices),
+        "online": sum(1 for d in devices if d.get("online")),
         "approved": sum(1 for d in devices if d.get("status") == "approved"),
         "pending": sum(1 for d in devices if d.get("status") == "pending"),
         "suspended": sum(1 for d in devices if d.get("status") in ("suspended", "revoked")),
@@ -176,6 +216,19 @@ def is_device_approved(device_id: str | None, *, path=None) -> bool:
 
 
 def list_devices(*, path=None) -> list[dict]:
+    now = time.time()
     with _LOCK:
         devices = _load_devices(path)
-        return sorted(devices.values(), key=lambda d: d.get("updated_at", 0), reverse=True)
+        enriched = []
+        for raw in devices.values():
+            item = dict(raw)
+            last_seen = float(item.get("last_seen") or item.get("updated_at") or 0)
+            is_online = bool(
+                item.get("logged_in")
+                and item.get("status") == "approved"
+                and (now - last_seen) <= 60.0
+            )
+            item["online"] = is_online
+            item.setdefault("logged_in", False)
+            enriched.append(item)
+        return sorted(enriched, key=lambda d: d.get("updated_at", 0), reverse=True)

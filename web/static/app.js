@@ -366,7 +366,7 @@ async function refreshLanAdmin() {
     const s = data.summary || {};
     if (lanAdminSummary) {
       lanAdminSummary.textContent =
-        `Total: ${s.total || 0} | Approved: ${s.approved || 0} | Pending: ${s.pending || 0} | Suspended: ${s.suspended || 0}`;
+        `Online: ${s.online || 0} | Total: ${s.total || 0} | Approved: ${s.approved || 0} | Pending: ${s.pending || 0} | Suspended: ${s.suspended || 0}`;
     }
     if (!lanDeviceList) return;
     lanDeviceList.replaceChildren();
@@ -374,7 +374,12 @@ async function refreshLanAdmin() {
       const row = document.createElement("div");
       row.className = "lan-device-row";
       const info = document.createElement("div");
-      info.textContent = `${dev.label} (${dev.ip}) — ${dev.status}`;
+      const presence = dev.online
+        ? "🟢 Online"
+        : dev.logged_in === false
+          ? "⚫ Offline (Logged out)"
+          : "⚫ Offline";
+      info.textContent = `${dev.label} (${dev.ip}) · ${presence} · ${dev.status}`;
       const actions = document.createElement("div");
       actions.className = "lan-device-actions";
       if (dev.status !== "approved") {
@@ -432,6 +437,11 @@ async function checkLanAccess() {
     const status = await res.json();
     if (lanLogoutBtn) {
       lanLogoutBtn.hidden = !(status.lan_mode && !status.is_host && status.authenticated);
+    }
+    if (status.lan_mode && !status.is_host && status.authenticated && !window._lanHeartbeatTimer) {
+      window._lanHeartbeatTimer = setInterval(() => {
+        fetch("/lan/status").catch(() => {});
+      }, 20000);
     }
     if (lanAdminPanel) {
       lanAdminPanel.hidden = !(status.lan_mode && status.is_host);
