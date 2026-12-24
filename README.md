@@ -3,8 +3,8 @@
 **Maintainer:** M. Dhanush  
 **Repository:** <https://github.com/dhanush6261/NeuraXAi>  
 **Default Branch:** `main`  
-**Verified Tags:** `v0.3.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`  
-**Current Development:** Stage 10 (`v0.10.0` Real-time Internet Intelligence + Waitress WSGI implemented on `main`; `v0.10.0` tag pending)  
+**Verified Tags:** `v0.3.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`, `v0.10.0`  
+**Current Development:** Stages 11–20 implemented on `main` (`v1.0.0` Release Candidate ready; `v1.0.0` tag awaits maintainer approval)  
 **Target Milestone:** `v1.0.0`
 
 ---
@@ -41,11 +41,12 @@ Key implemented capabilities through Stage 8:
 | **Stage 7 (`v0.7.0`)** | Tagged (`v0.7.0`) | Safety core, deterministic tools, guarded model tool calls |
 | **Stage 8 (`v0.8.0`)** | Tagged & Released (`v0.8.0`) | File processing, archive limits, CI gates, SQLite WAL & backup/restore |
 | **Stage 9 (`v0.9.0`)** | Tagged & Released (`v0.9.0`) | RAG & Knowledge Base (Tasks 37–40) |
-| **Stage 10 (`v0.10.0`)** | **Not yet tagged** | Real-time Internet Intelligence (Tasks 41–43) + Waitress WSGI |
-| **Stages 11–20** | Planned | Roadmap-level in `tasks/plan.md` |
+| **Stage 10 (`v0.10.0`)** | Tagged & Released (`v0.10.0`) | Real-time Internet Intelligence (Tasks 41–43) + Waitress WSGI |
+| **Stages 11–19** | Implemented & Tested | Voice (11), Safety Hardening (12), Windows Automation (13), Workflows (14), MCP (15), OCR/Invoice/Batch (16), Hybrid Cloud (17), Desktop Shell (18), Perf/Benchmarks (19) |
+| **Stage 20 (`v1.0.0`)** | **Release Candidate Ready** | Production backup/restore drill, security/privacy checks, `RELEASE_NOTES_v1.0.0.md`; `v1.0.0` tag pending maintainer approval |
 
 > [!NOTE]
-> `v0.10.0` is **not** tagged or released yet. All Stage 10 unit/security checks pass with mocked HTTP; live DuckDuckGo/web integration remains opt-in behind `NEURAXAI_WEB_ENABLED=true`.
+> `v1.0.0` is **not** tagged yet — it will be tagged only after final PR merge and explicit maintainer authorization. Live Ollama/OCR/cloud integrations are verified with mocked unit tests and opt-in runtime flags.
 
 ---
 
@@ -414,6 +415,12 @@ All endpoints bind to `127.0.0.1` and have no authentication (single-user local 
 | `/kb/documents/<id>` | `DELETE` | `id: int` | `204` on delete + FTS5/WAL cleanup; `404` if missing |
 | `/kb/query` | `POST` | JSON `{query, limit?}` (`1..20`) | `200 {results: [...]}` hybrid/FTS5 ranked chunks; `400` on invalid input |
 | `/web/search` | `POST` | JSON `{query, limit?}` (`1..10`) | `200 {query, results: [...]}` when `NEURAXAI_WEB_ENABLED=true`; `403` when disabled; `400`/`502` on error |
+| `/voice/status`, `/voice/transcribe`, `/voice/speak` | `GET`, `POST` | Audio multipart / JSON `{text, language?}` | Voice capabilities (`200`), or `503` when offline STT/TTS binary is unconfigured |
+| `/safety/status`, `/safety/emergency-stop`, `/safety/resume`, `/safety/journal` | `GET`, `POST` | Optional JSON `{reason?}` | Kill-switch activation/reset, status, and undo journal entries |
+| `/workflows`, `/workflows/<id>/run`, `/workflows/<id>/abort` | `GET`, `POST` | JSON `{goal, steps, max_steps?}` | Create, execute (with `T2` pause/resume), list, or abort workflows |
+| `/mcp/servers`, `/mcp/call` | `GET`, `POST` | JSON `{server, tool, arguments?, approved?}` | List allowlisted MCP servers or invoke a gated stdio MCP tool |
+| `/invoice/extract`, `/batch/process` | `POST` | JSON `{upload}` / `{uploads, action}` | Extract structured invoice XLSX or run bounded batch jobs (`<= 20` files) |
+| `/hybrid/status`, `/hybrid/chat` | `GET`, `POST` | JSON `{message, consent: true, model?}` | Cloud hybrid status (masked key) and consent-gated cloud chat (`403` without consent) |
 
 ---
 
@@ -445,8 +452,8 @@ All endpoints bind to `127.0.0.1` and have no authentication (single-user local 
 Run the lint, security, and full regression checks from the repository root:
 
 ```powershell
-.\.venv\Scripts\python.exe -m ruff check app.py core engines safety tools eval tests
-.\.venv\Scripts\python.exe -m bandit -r app.py core engines safety tools eval -q
+.\.venv\Scripts\python.exe -m ruff check app.py desktop.py core engines safety tools eval tests
+.\.venv\Scripts\python.exe -m bandit -r app.py desktop.py core engines safety tools eval -q
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
