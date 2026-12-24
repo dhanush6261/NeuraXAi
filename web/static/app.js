@@ -1397,6 +1397,172 @@ initializeSessions();
 initializeModels();
 initializeSystem();
 
+/* ---------- Multi-User Account & Admin UI ---------- */
+const accountBadge = document.getElementById("account-badge");
+const accountLoginOpenBtn = document.getElementById("account-login-open-btn");
+const accountLogoutBtn = document.getElementById("account-logout-btn");
+const accountLoginModal = document.getElementById("account-login-modal");
+const authUsernameInput = document.getElementById("auth-username-input");
+const authPasswordInput = document.getElementById("auth-password-input");
+const authLoginSubmitBtn = document.getElementById("auth-login-submit-btn");
+const authLoginCancelBtn = document.getElementById("auth-login-cancel-btn");
+const authLoginError = document.getElementById("auth-login-error");
+const adminUsersList = document.getElementById("admin-users-list");
+const adminUsersStatus = document.getElementById("admin-users-status");
+const newUserNameInput = document.getElementById("new-user-name");
+const newUserPassInput = document.getElementById("new-user-pass");
+const newUserRoleSelect = document.getElementById("new-user-role");
+const createUserBtn = document.getElementById("create-user-btn");
+
+async function refreshAdminUsers() {
+  if (!adminUsersList) return;
+  try {
+    const res = await fetch("/auth/users");
+    if (!res.ok) return;
+    const data = await res.json();
+    adminUsersList.replaceChildren();
+    (data.users || []).forEach((user) => {
+      const row = document.createElement("div");
+      row.className = "lan-device-row";
+      const label = document.createElement("span");
+      const statusText = user.active ? "active" : "suspended";
+      label.textContent = `${user.username} (${user.role}) — ${statusText}`;
+      row.appendChild(label);
+      if (user.id !== 1) {
+        const actions = document.createElement("div");
+        actions.className = "lan-device-actions";
+        const toggleBtn = document.createElement("button");
+        toggleBtn.type = "button";
+        toggleBtn.textContent = user.active ? "Suspend" : "Activate";
+        toggleBtn.addEventListener("click", async () => {
+          await fetch(`/auth/users/${user.id}/active`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ active: !user.active }),
+          });
+          await refreshAdminUsers();
+        });
+        actions.appendChild(toggleBtn);
+        row.appendChild(actions);
+      }
+      adminUsersList.appendChild(row);
+    });
+  } catch {}
+}
+
+async function refreshAuthState() {
+  try {
+    const res = await fetch("/auth/me");
+    if (!res.ok) return;
+    const data = await res.json();
+    const user = data.user || { id: 1, username: "owner", role: "admin" };
+    if (accountBadge) {
+      accountBadge.textContent = `👤 ${user.username} (${user.role})`;
+    }
+    if (accountLogoutBtn) {
+      accountLogoutBtn.hidden = !data.authenticated;
+    }
+    if (user.role === "admin") {
+      await refreshAdminUsers();
+    }
+  } catch {}
+}
+
+async function submitAccountLogin() {
+  if (!authUsernameInput || !authPasswordInput) return;
+  if (authLoginError) authLoginError.textContent = "";
+  const username = authUsernameInput.value.trim();
+  const password = authPasswordInput.value;
+  if (!username || !password) {
+    if (authLoginError) authLoginError.textContent = "Username and password are required.";
+    return;
+  }
+  try {
+    const res = await fetch("/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (authLoginError) authLoginError.textContent = data.error || "Sign in failed.";
+      return;
+    }
+    window.location.reload();
+  } catch {
+    if (authLoginError) authLoginError.textContent = "Network error while signing in.";
+  }
+}
+
+if (accountLoginOpenBtn && accountLoginModal) {
+  accountLoginOpenBtn.addEventListener("click", () => {
+    if (authLoginError) authLoginError.textContent = "";
+    accountLoginModal.hidden = false;
+    if (authUsernameInput) authUsernameInput.focus();
+  });
+}
+
+if (authLoginCancelBtn && accountLoginModal) {
+  authLoginCancelBtn.addEventListener("click", () => {
+    accountLoginModal.hidden = true;
+  });
+}
+
+if (authLoginSubmitBtn) {
+  authLoginSubmitBtn.addEventListener("click", () => { void submitAccountLogin(); });
+}
+
+if (authPasswordInput) {
+  authPasswordInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      void submitAccountLogin();
+    }
+  });
+}
+
+if (accountLogoutBtn) {
+  accountLogoutBtn.addEventListener("click", async () => {
+    try {
+      await fetch("/auth/logout", { method: "POST" });
+    } catch {}
+    window.location.reload();
+  });
+}
+
+if (createUserBtn) {
+  createUserBtn.addEventListener("click", async () => {
+    if (adminUsersStatus) adminUsersStatus.textContent = "";
+    const username = newUserNameInput ? newUserNameInput.value.trim() : "";
+    const password = newUserPassInput ? newUserPassInput.value : "";
+    const role = newUserRoleSelect ? newUserRoleSelect.value : "member";
+    if (!username || !password) {
+      if (adminUsersStatus) adminUsersStatus.textContent = "Enter username and password.";
+      return;
+    }
+    try {
+      const res = await fetch("/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password, role }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (adminUsersStatus) adminUsersStatus.textContent = data.error || "Could not create user.";
+        return;
+      }
+      if (newUserNameInput) newUserNameInput.value = "";
+      if (newUserPassInput) newUserPassInput.value = "";
+      if (adminUsersStatus) adminUsersStatus.textContent = `Created user ${data.user.username}.`;
+      await refreshAdminUsers();
+    } catch {
+      if (adminUsersStatus) adminUsersStatus.textContent = "Network error.";
+    }
+  });
+}
+
+void refreshAuthState();
+
 sendBtn.addEventListener("click", () => {
   if (isGenerating) {
     controller.abort();

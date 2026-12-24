@@ -498,6 +498,87 @@ body {
   font-size: 13px;
 }
 
+.account-panel {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #353945;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.account-badge {
+  font-size: 12px;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.account-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.account-actions button {
+  flex: 1;
+  padding: 6px 8px;
+  font-size: 12px;
+  border: 1px solid #404655;
+  border-radius: 6px;
+  background: #2f3440;
+  color: #fff;
+  cursor: pointer;
+}
+
+.account-actions button:hover {
+  background: #3d4352;
+}
+
+.admin-users-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #353945;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-users-box h3 {
+  margin: 0;
+  font-size: 13px;
+  color: #e2e8f0;
+}
+
+.admin-user-create {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-user-create input,
+.admin-user-create select,
+.admin-user-create button {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid #404655;
+  background: #1c1f26;
+  color: #fff;
+}
+
+.admin-user-create button {
+  background: #10a37f;
+  border-color: #10a37f;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lan-lock-card .secondary-btn {
+  background: #3a3f4b;
+  margin-top: 6px;
+}
+
 .setup-wizard {
   margin: 0 auto 12px;
   width: min(880px, calc(100% - 36px));

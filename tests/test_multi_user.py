@@ -128,6 +128,22 @@ class TestMultiUserIsolation(unittest.TestCase):
         self.assertEqual(self.client_a.post("/auth/logout").status_code, 200)
         self.assertEqual(self.client_a.get("/auth/me").get_json()["user"]["id"], 1)
 
+    def test_frontend_account_and_admin_user_ui_contract(self):
+        html = Path("web/templates/index.html").read_text(encoding="utf-8")
+        js = Path("web/static/app.js").read_text(encoding="utf-8")
+        for element_id in (
+            'id="account-panel"',
+            'id="account-badge"',
+            'id="account-login-open-btn"',
+            'id="account-logout-btn"',
+            'id="account-login-modal"',
+            'id="admin-users-box"',
+            'id="create-user-btn"',
+        ):
+            self.assertIn(element_id, html)
+        for endpoint in ("/auth/me", "/auth/login", "/auth/logout", "/auth/register", "/auth/users"):
+            self.assertIn(endpoint, js)
+
 
 if __name__ == "__main__":
     unittest.main()
