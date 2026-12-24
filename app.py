@@ -152,6 +152,7 @@ def _assign_request_id():
                 return jsonify(error="LAN authentication required"), 401
             if config.LAN_REQUIRE_HOST_APPROVAL and not lan_auth.is_device_approved(session.get("lan_device_id")):
                 return jsonify(error="Waiting for host owner approval"), 403
+            lan_auth.touch_device(session.get("lan_device_id"))
 
 
 @app.after_request
@@ -514,6 +515,8 @@ def lan_status_route():
     device_id = session.get("lan_device_id")
     authenticated = is_host or (session.get("lan_auth") is True)
     approved = is_host or (not config.LAN_REQUIRE_HOST_APPROVAL) or lan_auth.is_device_approved(device_id)
+    if config.LAN_MODE and not is_host and authenticated:
+        lan_auth.touch_device(device_id)
     return jsonify(
         lan_mode=config.LAN_MODE,
         is_host=is_host,
@@ -553,6 +556,7 @@ def lan_login_route():
 
 @app.route("/lan/logout", methods=["POST"])
 def lan_logout_route():
+    lan_auth.mark_logged_out(session.get("lan_device_id"))
     session.pop("lan_auth", None)
     return jsonify(authenticated=False)
 

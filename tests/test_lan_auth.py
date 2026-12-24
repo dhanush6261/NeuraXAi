@@ -94,16 +94,22 @@ class LanAuthTests(unittest.TestCase):
 
     def test_lan_logout_clears_session_and_ui_exposes_logout_button(self):
         remote_env = {"REMOTE_ADDR": "192.168.1.44"}
+        host_env = {"REMOTE_ADDR": "127.0.0.1"}
         with (
             patch.object(config, "LAN_MODE", True),
             patch.object(config, "LAN_REQUIRE_HOST_APPROVAL", False),
             patch.dict(os.environ, {"NEURAXAI_LAN_PASSCODE": "secret99"}),
         ):
-            self.client.post("/lan/login", json={"passcode": "secret99"}, environ_base=remote_env)
+            self.client.post("/lan/login", json={"passcode": "secret99", "label": "Ramu"}, environ_base=remote_env)
             self.assertEqual(self.client.get("/facts", environ_base=remote_env).status_code, 200)
+            before = self.client.get("/lan/devices", environ_base=host_env).get_json()
+            self.assertTrue(before["devices"][0]["logged_in"])
             out = self.client.post("/lan/logout", environ_base=remote_env)
             self.assertEqual(out.status_code, 200)
             self.assertFalse(out.get_json()["authenticated"])
+            after = self.client.get("/lan/devices", environ_base=host_env).get_json()
+            self.assertFalse(after["devices"][0]["logged_in"])
+            self.assertFalse(after["devices"][0]["online"])
             self.assertEqual(self.client.get("/facts", environ_base=remote_env).status_code, 401)
 
         import pathlib
