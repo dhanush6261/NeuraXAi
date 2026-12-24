@@ -12,6 +12,8 @@ const webToggle = document.getElementById("web-toggle");
 const voiceTtsKey = "neuraxai.voice_tts";
 const voiceTtsToggle = document.getElementById("voice-tts-toggle");
 const voiceMicBtn = document.getElementById("voice-mic-btn");
+const composerPlusBtn = document.getElementById("composer-plus-btn");
+const composerPlusMenu = document.getElementById("composer-plus-menu");
 const modelSelect = document.getElementById("model-select");
 const modelKey = "neuraxai-model";
 const modelSystem = document.getElementById("model-system");
@@ -289,7 +291,7 @@ if (voiceMicBtn) {
     recognition.maxAlternatives = 1;
     recognition.onstart = () => {
       listening = true;
-      voiceMicBtn.textContent = "⏹";
+      voiceMicBtn.classList.add("listening");
       voiceMicBtn.setAttribute("aria-label", "Stop voice input");
     };
     recognition.onresult = (event) => {
@@ -305,10 +307,42 @@ if (voiceMicBtn) {
     };
     recognition.onend = () => {
       listening = false;
-      voiceMicBtn.textContent = "🎤";
+      voiceMicBtn.classList.remove("listening");
       voiceMicBtn.setAttribute("aria-label", "Voice input");
     };
     recognition.start();
+  });
+}
+
+if (composerPlusBtn && composerPlusMenu) {
+  const closePlusMenu = () => {
+    composerPlusMenu.hidden = true;
+    composerPlusBtn.setAttribute("aria-expanded", "false");
+  };
+  composerPlusBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const opening = composerPlusMenu.hidden;
+    composerPlusMenu.hidden = !opening;
+    composerPlusBtn.setAttribute("aria-expanded", String(opening));
+  });
+  composerPlusMenu.addEventListener("click", (event) => {
+    const item = event.target.closest("[data-plus-action]");
+    if (!item) return;
+    const action = item.dataset.plusAction;
+    closePlusMenu();
+    if (action === "upload") uploadInput?.click();
+    else if (action === "kb") kbPicker?.click();
+    else if (action === "pdf") pdfPicker?.click();
+    else if (action === "clean") cleanPicker?.click();
+    else if (action === "web" && webToggle) {
+      webToggle.checked = !webToggle.checked;
+      webToggle.dispatchEvent(new Event("change"));
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (!composerPlusMenu.hidden && !event.target.closest(".composer-plus-wrap")) {
+      closePlusMenu();
+    }
   });
 }
 

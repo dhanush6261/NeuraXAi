@@ -62,71 +62,96 @@
 
       <!-- Input Area -->
       <footer class="input-area">
+        <div class="composer-controls">
+          <label class="memory-control" for="memory-toggle">
+            <input type="checkbox" id="memory-toggle" checked />
+            Memory
+          </label>
+          <label class="memory-control" for="suggestions-toggle">
+            <input type="checkbox" id="suggestions-toggle" checked />
+            Suggest memories
+          </label>
+          <label class="memory-control" for="kb-toggle">
+            <input type="checkbox" id="kb-toggle" />
+            Use KB
+          </label>
+          <label class="memory-control" for="web-toggle" title="Requires NEURAXAI_WEB_ENABLED=true">
+            <input type="checkbox" id="web-toggle" />
+            Web Search
+          </label>
+          <label class="memory-control" for="voice-tts-toggle">
+            <input type="checkbox" id="voice-tts-toggle" />
+            Speak replies
+          </label>
+          <label class="model-control" for="model-select">
+            Model
+            <select id="model-select" aria-label="Select model" disabled>
+              <option value="">Loading models…</option>
+            </select>
+          </label>
+          <div id="model-system" class="model-system" aria-live="polite" hidden></div>
+          <label class="upload-control" for="upload-input" hidden>
+            Upload document
+            <input id="upload-input" type="file" accept=".csv,.txt,.pdf,.xlsx,.docx,text/plain,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
+          </label>
+          <button id="kb-index-btn" class="upload-control" type="button" hidden>Index to KB</button>
+          <input id="kb-picker" type="file" accept=".csv,.txt,.pdf,.xlsx,.docx,text/plain,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
+          <div id="upload-status" class="upload-status" aria-live="polite"></div>
+          <div id="pdf-table-status" class="upload-status" aria-live="polite"></div>
+        </div>
 
-    <label class="memory-control" for="memory-toggle">
-      <input type="checkbox" id="memory-toggle" checked />
-      Memory
-    </label>
-    <label class="memory-control" for="suggestions-toggle">
-      <input type="checkbox" id="suggestions-toggle" checked />
-      Suggest memories
-    </label>
-    <label class="memory-control" for="kb-toggle">
-      <input type="checkbox" id="kb-toggle" />
-      Use KB
-    </label>
-    <label class="memory-control" for="web-toggle" title="Requires NEURAXAI_WEB_ENABLED=true">
-      <input type="checkbox" id="web-toggle" />
-      Web Search
-    </label>
-    <label class="memory-control" for="voice-tts-toggle">
-      <input type="checkbox" id="voice-tts-toggle" />
-      Speak replies
-    </label>
-    <label class="model-control" for="model-select">
-      Model
-      <select id="model-select" aria-label="Select model" disabled>
-        <option value="">Loading models…</option>
-      </select>
-    </label>
-    <div id="model-system" class="model-system" aria-live="polite" hidden></div>
-    <label class="upload-control" for="upload-input">
-      Upload document
-      <input id="upload-input" type="file" accept=".csv,.txt,.pdf,.xlsx,.docx,text/plain,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
-    </label>
-    <button id="kb-index-btn" class="upload-control" type="button">Index to KB</button>
-    <input id="kb-picker" type="file" accept=".csv,.txt,.pdf,.xlsx,.docx,text/plain,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
-    <div id="upload-status" class="upload-status" aria-live="polite"></div>
-    <div id="pdf-table-status" class="upload-status" aria-live="polite"></div>
+        <div class="composer-pill">
+          <div class="composer-plus-wrap">
+            <button
+              id="composer-plus-btn"
+              type="button"
+              title="Add files & tools"
+              aria-label="Add files and tools"
+              aria-expanded="false"
+              aria-controls="composer-plus-menu"
+            >+</button>
+            <div id="composer-plus-menu" class="composer-plus-menu" role="menu" hidden>
+              <button type="button" role="menuitem" data-plus-action="upload">📎 Add files &amp; documents</button>
+              <button type="button" role="menuitem" data-plus-action="kb">📚 Index to Knowledge Base</button>
+              <button type="button" role="menuitem" data-plus-action="pdf">📊 PDF tables to Excel</button>
+              <button type="button" role="menuitem" data-plus-action="clean">🧹 Clean spreadsheet (.csv, .xlsx)</button>
+              <button type="button" role="menuitem" data-plus-action="web">🌐 Toggle Web search</button>
+            </div>
+          </div>
 
-    <!-- Multiline textarea -->
-    <textarea
-      id="message-input"
-      placeholder="Send a message…"
-      rows="1"
-      autocomplete="off"
-      spellcheck="false"
-    ></textarea>
+          <!-- Multiline textarea -->
+          <textarea
+            id="message-input"
+            placeholder="Ask anything…"
+            rows="1"
+            autocomplete="off"
+            spellcheck="false"
+          ></textarea>
 
-    <!-- Push-to-talk voice input -->
-    <button
-      id="voice-mic-btn"
-      type="button"
-      title="Push-to-talk voice input"
-      aria-label="Voice input"
-    >
-      🎤
-    </button>
+          <!-- Push-to-talk voice input -->
+          <button
+            id="voice-mic-btn"
+            type="button"
+            title="Push-to-talk voice input"
+            aria-label="Voice input"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="23"/>
+              <line x1="8" y1="23" x2="16" y2="23"/>
+            </svg>
+          </button>
 
-      <!-- Send / Stop button -->
-      <button
-        id="send-btn"
-        title="Send / Stop"
-        aria-label="Send message"
-      >
-        ➤
-      </button>
-
+          <!-- Send / Stop button -->
+          <button
+            id="send-btn"
+            title="Send / Stop"
+            aria-label="Send message"
+          >
+            ➤
+          </button>
+        </div>
       </footer>
     </section>
   </main>

@@ -255,15 +255,113 @@ body {
 /* Input area */
 /* ===================== */
 .input-area {
-  background: #40414f;
-  margin: 0 24px 16px;
-  padding: 12px 16px;
-  border-radius: 16px;
-  border: 1px solid #555;
+  margin: 0 auto 18px;
+  width: min(880px, calc(100% - 36px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.composer-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 12px;
   align-items: center;
+  gap: 8px 14px;
+  padding: 0 6px;
+}
+
+.composer-pill {
+  background: #2b2c36;
+  border: 1px solid #4e5060;
+  border-radius: 26px;
+  padding: 6px 8px 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.composer-plus-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+#composer-plus-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #e5e7eb;
+  font-size: 22px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+#composer-plus-btn:hover {
+  background: #3f4150;
+}
+
+.composer-plus-menu {
+  position: absolute;
+  bottom: 46px;
+  left: 0;
+  min-width: 240px;
+  background: #2b2c36;
+  border: 1px solid #555768;
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  z-index: 30;
+}
+
+.composer-plus-menu[hidden] {
+  display: none;
+}
+
+.composer-plus-menu button {
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: #f3f4f6;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.composer-plus-menu button:hover {
+  background: #3f4150;
+}
+
+#voice-mic-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #d1d5db;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#voice-mic-btn:hover {
+  background: #3f4150;
+  color: #ffffff;
+}
+
+#voice-mic-btn.listening {
+  background: #ef4444;
+  color: #ffffff;
 }
 
 .memory-control {
@@ -281,14 +379,14 @@ body {
 
 /* ChatGPT-style textarea */
 #message-input {
-  flex: 1 1 240px;
-  min-width: 220px;
-  padding: 14px 16px;
-  border-radius: 8px;
+  flex: 1 1 220px;
+  min-width: 180px;
+  padding: 8px 6px;
+  border-radius: 0;
   border: none;
   outline: none;
   font-size: 15px;
-  background: #343541;
+  background: transparent;
   color: white;
 
   resize: none;
