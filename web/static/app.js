@@ -522,6 +522,32 @@ const batchUploadBtn = document.getElementById("batch-upload-btn");
 const batchPicker = document.getElementById("batch-picker");
 const batchResult = document.getElementById("batch-result");
 const cloudStatusText = document.getElementById("cloud-status-text");
+const sidebarToggleBtn = document.getElementById("sidebar-toggle-btn");
+const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+const sessionSidebar = document.querySelector(".session-sidebar");
+
+function setSidebarOpen(open) {
+  if (!sessionSidebar) return;
+  sessionSidebar.classList.toggle("open", open);
+  if (sidebarBackdrop) sidebarBackdrop.hidden = !open;
+  if (sidebarToggleBtn) sidebarToggleBtn.setAttribute("aria-expanded", String(open));
+}
+
+if (sidebarToggleBtn) {
+  sidebarToggleBtn.addEventListener("click", () => {
+    setSidebarOpen(!sessionSidebar?.classList.contains("open"));
+  });
+}
+if (sidebarBackdrop) {
+  sidebarBackdrop.addEventListener("click", () => setSidebarOpen(false));
+}
+if (sessionSidebar) {
+  sessionSidebar.addEventListener("click", (event) => {
+    if (window.innerWidth <= 768 && event.target.closest(".session-select, #new-chat-btn")) {
+      setSidebarOpen(false);
+    }
+  });
+}
 
 async function refreshPowerTools() {
   try {

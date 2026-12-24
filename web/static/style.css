@@ -21,6 +21,27 @@ body {
   padding: 16px;
   text-align: center;
   border-bottom: 1px solid #444;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar-toggle-btn {
+  display: none;
+  position: absolute;
+  left: 12px;
+  background: transparent;
+  border: 1px solid #555;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 18px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.sidebar-backdrop {
+  display: none;
 }
 
 .header h1 {
@@ -558,6 +579,83 @@ body {
 .danger-btn {
   background: #dc2626 !important;
   color: #fff !important;
+}
+
+@media (max-width: 768px) {
+  .header {
+    padding: 12px 16px;
+  }
+
+  .sidebar-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sidebar-backdrop:not([hidden]) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 55;
+  }
+
+  .session-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(280px, 82vw);
+    z-index: 60;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+
+  .session-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .chat-box {
+    padding: 12px;
+  }
+
+  .message {
+    max-width: 92%;
+  }
+
+  .input-area {
+    width: calc(100% - 16px);
+    margin: 0 auto 10px;
+  }
+
+  .composer-controls {
+    gap: 6px 10px;
+  }
+
+  .memory-control,
+  .model-control {
+    font-size: 12px;
+  }
+
+  .composer-pill {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  #message-input {
+    min-width: 0;
+    font-size: 14px;
+  }
+
+  #send-btn {
+    width: 40px;
+    height: 40px;
+    font-size: 17px;
+  }
+
+  .composer-plus-menu {
+    max-width: calc(100vw - 32px);
+  }
 }
 
 .memory-control {
