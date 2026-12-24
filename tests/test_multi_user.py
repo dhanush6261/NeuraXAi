@@ -145,6 +145,46 @@ class TestMultiUserIsolation(unittest.TestCase):
             self.assertIn(endpoint, js)
         self.assertIn("password-toggle-btn", html)
         self.assertIn(".password-toggle-btn", js)
+        self.assertIn('id="auth-forgot-btn"', html)
+        self.assertIn('id="auth-forgot-help"', html)
+        self.assertIn('id="account-change-pw-btn"', html)
+        self.assertIn("/auth/change-password", js)
+        self.assertIn("/auth/forgot-password", js)
+
+    def test_user_self_service_change_and_forgot_password(self):
+        created = self.admin_client.post(
+            "/auth/register",
+            json={"username": "kiran", "password": "oldpass1"},
+        ).get_json()["user"]
+        # Admin password-reset endpoint is removed
+        self.assertEqual(
+            self.admin_client.post(
+                f"/auth/users/{created['id']}/password",
+                json={"password": "newpass2"},
+            ).status_code,
+            404,
+        )
+        # Signed-in user can change their own password
+        self.client_a.post("/auth/login", json={"username": "kiran", "password": "oldpass1"})
+        bad = self.client_a.post(
+            "/auth/change-password",
+            json={"current_password": "wrong", "new_password": "newpass2"},
+        )
+        self.assertEqual(bad.status_code, 400)
+        ok = self.client_a.post(
+            "/auth/change-password",
+            json={"current_password": "oldpass1", "new_password": "newpass2"},
+        )
+        self.assertEqual(ok.status_code, 200)
+        self.assertIsNotNone(users.authenticate_user("kiran", "newpass2"))
+
+        # Self-service forgot-password on loopback
+        forgot = self.client_b.post(
+            "/auth/forgot-password",
+            json={"username": "kiran", "new_password": "resetpass3"},
+        )
+        self.assertEqual(forgot.status_code, 200)
+        self.assertIsNotNone(users.authenticate_user("kiran", "resetpass3"))
 
 
 if __name__ == "__main__":

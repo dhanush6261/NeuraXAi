@@ -443,8 +443,10 @@ async function checkLanAccess() {
         fetch("/lan/status").catch(() => {});
       }, 20000);
     }
+    window._lanStatus = status;
     if (lanAdminPanel) {
-      lanAdminPanel.hidden = !(status.lan_mode && status.is_host);
+      const isAdminRole = (window._currentUserRole || "admin") === "admin";
+      lanAdminPanel.hidden = !(status.lan_mode && status.is_host && isAdminRole);
       if (!lanAdminPanel.hidden) {
         void refreshLanAdmin();
         if (!window._lanAdminTimer) {
@@ -1400,6 +1402,7 @@ initializeSystem();
 /* ---------- Multi-User Account & Admin UI ---------- */
 const accountBadge = document.getElementById("account-badge");
 const accountLoginOpenBtn = document.getElementById("account-login-open-btn");
+const accountChangePwBtn = document.getElementById("account-change-pw-btn");
 const accountLogoutBtn = document.getElementById("account-logout-btn");
 const accountLoginModal = document.getElementById("account-login-modal");
 const authUsernameInput = document.getElementById("auth-username-input");
@@ -1407,6 +1410,20 @@ const authPasswordInput = document.getElementById("auth-password-input");
 const authLoginSubmitBtn = document.getElementById("auth-login-submit-btn");
 const authLoginCancelBtn = document.getElementById("auth-login-cancel-btn");
 const authLoginError = document.getElementById("auth-login-error");
+const authForgotBtn = document.getElementById("auth-forgot-btn");
+const authForgotHelp = document.getElementById("auth-forgot-help");
+const forgotUsernameInput = document.getElementById("forgot-username-input");
+const forgotPasscodeWrap = document.getElementById("forgot-passcode-wrap");
+const forgotPasscodeInput = document.getElementById("forgot-passcode-input");
+const forgotNewPwInput = document.getElementById("forgot-new-pw-input");
+const forgotResetSubmitBtn = document.getElementById("forgot-reset-submit-btn");
+const forgotResetStatus = document.getElementById("forgot-reset-status");
+const changePasswordModal = document.getElementById("change-password-modal");
+const changeCurrentPwInput = document.getElementById("change-current-pw");
+const changeNewPwInput = document.getElementById("change-new-pw");
+const changePwSubmitBtn = document.getElementById("change-pw-submit-btn");
+const changePwCancelBtn = document.getElementById("change-pw-cancel-btn");
+const changePwStatus = document.getElementById("change-pw-status");
 const adminUsersList = document.getElementById("admin-users-list");
 const adminUsersStatus = document.getElementById("admin-users-status");
 const newUserNameInput = document.getElementById("new-user-name");
@@ -1421,30 +1438,28 @@ async function refreshAdminUsers() {
     if (!res.ok) return;
     const data = await res.json();
     adminUsersList.replaceChildren();
-    (data.users || []).forEach((user) => {
+    (data.users || []).filter((user) => user.id !== 1).forEach((user) => {
       const row = document.createElement("div");
       row.className = "lan-device-row";
       const label = document.createElement("span");
       const statusText = user.active ? "active" : "suspended";
       label.textContent = `${user.username} (${user.role}) — ${statusText}`;
       row.appendChild(label);
-      if (user.id !== 1) {
-        const actions = document.createElement("div");
-        actions.className = "lan-device-actions";
-        const toggleBtn = document.createElement("button");
-        toggleBtn.type = "button";
-        toggleBtn.textContent = user.active ? "Suspend" : "Activate";
-        toggleBtn.addEventListener("click", async () => {
-          await fetch(`/auth/users/${user.id}/active`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ active: !user.active }),
-          });
-          await refreshAdminUsers();
+      const actions = document.createElement("div");
+      actions.className = "lan-device-actions";
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.textContent = user.active ? "Suspend" : "Activate";
+      toggleBtn.addEventListener("click", async () => {
+        await fetch(`/auth/users/${user.id}/active`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ active: !user.active }),
         });
-        actions.appendChild(toggleBtn);
-        row.appendChild(actions);
-      }
+        await refreshAdminUsers();
+      });
+      actions.appendChild(toggleBtn);
+      row.appendChild(actions);
       adminUsersList.appendChild(row);
     });
   } catch {}
@@ -1456,11 +1471,19 @@ async function refreshAuthState() {
     if (!res.ok) return;
     const data = await res.json();
     const user = data.user || { id: 1, username: "owner", role: "admin" };
+    window._currentUserRole = user.role || "member";
     if (accountBadge) {
       accountBadge.textContent = `👤 ${user.username} (${user.role})`;
     }
     if (accountLogoutBtn) {
       accountLogoutBtn.hidden = !data.authenticated;
+    }
+    if (accountChangePwBtn) {
+      accountChangePwBtn.hidden = !(data.authenticated && user.id !== 1);
+    }
+    if (lanAdminPanel) {
+      const lanSt = window._lanStatus;
+      lanAdminPanel.hidden = !(lanSt && lanSt.lan_mode && lanSt.is_host && window._currentUserRole === "admin");
     }
     if (user.role === "admin") {
       await refreshAdminUsers();
@@ -1505,6 +1528,77 @@ if (accountLoginOpenBtn && accountLoginModal) {
 if (authLoginCancelBtn && accountLoginModal) {
   authLoginCancelBtn.addEventListener("click", () => {
     accountLoginModal.hidden = true;
+  });
+}
+
+if (authForgotBtn && authForgotHelp) {
+  authForgotBtn.addEventListener("click", () => {
+    authForgotHelp.hidden = !authForgotHelp.hidden;
+    if (!authForgotHelp.hidden && forgotPasscodeWrap) {
+      const lanSt = window._lanStatus;
+      forgotPasscodeWrap.hidden = !(lanSt && lanSt.lan_mode && !lanSt.is_host);
+    }
+  });
+}
+
+if (forgotResetSubmitBtn) {
+  forgotResetSubmitBtn.addEventListener("click", async () => {
+    if (forgotResetStatus) forgotResetStatus.textContent = "";
+    const username = forgotUsernameInput ? forgotUsernameInput.value.trim() : "";
+    const newPassword = forgotNewPwInput ? forgotNewPwInput.value : "";
+    const hostPasscode = forgotPasscodeInput ? forgotPasscodeInput.value : "";
+    if (!username || !newPassword) {
+      if (forgotResetStatus) forgotResetStatus.textContent = "Enter username and new password.";
+      return;
+    }
+    const res = await fetch("/auth/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, new_password: newPassword, host_passcode: hostPasscode }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (forgotResetStatus) forgotResetStatus.textContent = data.error || "Could not reset password.";
+      return;
+    }
+    if (forgotResetStatus) forgotResetStatus.textContent = "Password updated! You can sign in now.";
+    if (authUsernameInput) authUsernameInput.value = username;
+    if (forgotNewPwInput) forgotNewPwInput.value = "";
+  });
+}
+
+if (accountChangePwBtn && changePasswordModal) {
+  accountChangePwBtn.addEventListener("click", () => {
+    if (changePwStatus) changePwStatus.textContent = "";
+    changePasswordModal.hidden = false;
+    if (changeCurrentPwInput) changeCurrentPwInput.focus();
+  });
+}
+
+if (changePwCancelBtn && changePasswordModal) {
+  changePwCancelBtn.addEventListener("click", () => {
+    changePasswordModal.hidden = true;
+  });
+}
+
+if (changePwSubmitBtn) {
+  changePwSubmitBtn.addEventListener("click", async () => {
+    if (changePwStatus) changePwStatus.textContent = "";
+    const currentPassword = changeCurrentPwInput ? changeCurrentPwInput.value : "";
+    const newPassword = changeNewPwInput ? changeNewPwInput.value : "";
+    const res = await fetch("/auth/change-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (changePwStatus) changePwStatus.textContent = data.error || "Could not update password.";
+      return;
+    }
+    if (changeCurrentPwInput) changeCurrentPwInput.value = "";
+    if (changeNewPwInput) changeNewPwInput.value = "";
+    if (changePwStatus) changePwStatus.textContent = "Password updated!";
   });
 }
 
