@@ -92,6 +92,26 @@ class LanAuthTests(unittest.TestCase):
             deleted = self.client.delete(f"/lan/devices/{dev_id}", environ_base=host_env)
             self.assertEqual(deleted.status_code, 204)
 
+    def test_lan_logout_clears_session_and_ui_exposes_logout_button(self):
+        remote_env = {"REMOTE_ADDR": "192.168.1.44"}
+        with (
+            patch.object(config, "LAN_MODE", True),
+            patch.object(config, "LAN_REQUIRE_HOST_APPROVAL", False),
+            patch.dict(os.environ, {"NEURAXAI_LAN_PASSCODE": "secret99"}),
+        ):
+            self.client.post("/lan/login", json={"passcode": "secret99"}, environ_base=remote_env)
+            self.assertEqual(self.client.get("/facts", environ_base=remote_env).status_code, 200)
+            out = self.client.post("/lan/logout", environ_base=remote_env)
+            self.assertEqual(out.status_code, 200)
+            self.assertFalse(out.get_json()["authenticated"])
+            self.assertEqual(self.client.get("/facts", environ_base=remote_env).status_code, 401)
+
+        import pathlib
+        html = pathlib.Path("web/templates/index.html").read_text(encoding="utf-8")
+        js = pathlib.Path("web/static/app.js").read_text(encoding="utf-8")
+        self.assertIn('id="lan-logout-btn"', html)
+        self.assertIn("/lan/logout", js)
+
     def test_security_headers_and_csrf_origin_check(self):
         with patch.object(config, "LAN_MODE", True):
             resp = self.client.get("/health")

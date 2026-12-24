@@ -486,6 +486,18 @@ body {
   font-size: 11px;
 }
 
+.lan-logout-btn {
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid #ef4444;
+  border-radius: 7px;
+  background: #512b30;
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+}
+
 .setup-wizard {
   margin: 0 auto 12px;
   width: min(880px, calc(100% - 36px));
