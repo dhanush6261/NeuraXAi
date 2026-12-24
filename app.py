@@ -13,7 +13,7 @@ import uuid
 from flask import Flask, Request, Response, g, jsonify, render_template, request, send_file, session
 import requests
 
-from core import config, db, memory
+from core import config, db, memory, users
 from core.files import (
     delete_output,
     delete_upload,
@@ -508,6 +508,106 @@ def hybrid_chat_route():
     return jsonify(reply=reply, model=engine.model)
 
 
+def _current_user_id() -> int:
+    uid = session.get("user_id")
+    if isinstance(uid, int) and not isinstance(uid, bool) and uid >= 1:
+        return uid
+    return 1
+
+
+def _is_admin_request() -> bool:
+    if session.get("user_id") is not None:
+        return session.get("user_role") == "admin"
+    return lan_auth.is_loopback_ip(request.remote_addr or "")
+
+
+@app.route("/auth/me", methods=["GET"])
+def auth_me_route():
+    uid = _current_user_id()
+    user = users.get_user(uid) or {
+        "id": 1,
+        "username": "owner",
+        "role": "admin",
+        "active": True,
+        "created_at": 0.0,
+    }
+    return jsonify(authenticated=session.get("user_id") is not None, user=user)
+
+
+@app.route("/auth/login", methods=["POST"])
+def auth_login_route():
+    remote_ip = request.remote_addr or ""
+    allowed, retry_after = lan_auth.check_rate_limit(remote_ip)
+    if not allowed:
+        return jsonify(error=f"Too many attempts. Retry in {retry_after}s"), 429
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Request body must be JSON"), 400
+    username = data.get("username", "")
+    password = data.get("password", "")
+    user = users.authenticate_user(username, password)
+    if user is None:
+        lan_auth.record_failed_attempt(remote_ip)
+        AuditLog().write(tool="auth_login", arguments={"ip": remote_ip}, outcome="denied")
+        return jsonify(error="Invalid username or password"), 401
+    lan_auth.clear_failed_attempts(remote_ip)
+    session["user_id"] = user["id"]
+    session["username"] = user["username"]
+    session["user_role"] = user["role"]
+    AuditLog().write(tool="auth_login", arguments={"user": user["username"]}, outcome="allowed")
+    return jsonify(authenticated=True, user=user)
+
+
+@app.route("/auth/logout", methods=["POST"])
+def auth_logout_route():
+    session.pop("user_id", None)
+    session.pop("username", None)
+    session.pop("user_role", None)
+    return jsonify(authenticated=False)
+
+
+@app.route("/auth/register", methods=["POST"])
+def auth_register_route():
+    if not _is_admin_request():
+        return jsonify(error="Admin permission required"), 403
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Request body must be JSON"), 400
+    username = data.get("username", "")
+    password = data.get("password", "")
+    role = data.get("role", "member")
+    try:
+        user = users.create_user(username, password, role=role)
+    except ValueError as err:
+        status = 409 if "already exists" in str(err) else 400
+        return jsonify(error=str(err)), status
+    AuditLog().write(tool="auth_register", arguments={"user": user["username"], "role": user["role"]}, outcome="allowed")
+    return jsonify(user=user), 201
+
+
+@app.route("/auth/users", methods=["GET"])
+def auth_users_route():
+    if not _is_admin_request():
+        return jsonify(error="Admin permission required"), 403
+    return jsonify(users=users.list_users())
+
+
+@app.route("/auth/users/<int:user_id>/active", methods=["POST"])
+def auth_user_active_route(user_id):
+    if not _is_admin_request():
+        return jsonify(error="Admin permission required"), 403
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("active"), bool):
+        return jsonify(error="active must be true or false"), 400
+    try:
+        user = users.set_user_active(user_id, data["active"])
+    except ValueError as err:
+        return jsonify(error=str(err)), 400
+    if user is None:
+        return jsonify(error="User not found"), 404
+    return jsonify(user=user)
+
+
 @app.route("/lan/status", methods=["GET"])
 def lan_status_route():
     remote_ip = request.remote_addr or ""
@@ -613,26 +713,29 @@ def lan_delete_device_route(device_id):
 
 @app.route("/sessions", methods=["GET", "POST"])
 def sessions():
+    uid = _current_user_id()
     if request.method == "GET":
-        return jsonify(sessions=list_sessions())
+        return jsonify(sessions=list_sessions(user_id=uid))
 
-    return jsonify(create_session()), 201
+    return jsonify(create_session(user_id=uid)), 201
 
 
 @app.route("/sessions/<int:session_id>", methods=["DELETE"])
 def remove_session(session_id):
+    uid = _current_user_id()
     # Session 1 is the default chat: /chat without a session_id, clear_memory()
     # and backup import all rely on it existing.
-    if session_id == db.DEFAULT_SESSION:
+    if session_id == db.DEFAULT_SESSION and uid == 1:
         return jsonify(error="the default chat cannot be deleted"), 409
-    if not delete_session(session_id):
+    if not delete_session(session_id, user_id=uid):
         return jsonify(error="session not found"), 404
     return "", 204
 
 
 @app.route("/sessions/<int:session_id>/messages")
 def session_messages(session_id):
-    if not session_exists(session_id):
+    uid = _current_user_id()
+    if not session_exists(session_id, user_id=uid):
         return jsonify(error="session not found"), 404
     return jsonify(messages=get_session_messages(session_id))
 
@@ -669,7 +772,7 @@ def search():
     query = request.args.get("q", "")
     if not isinstance(query, str):
         return jsonify(error="q must be a string"), 400
-    return jsonify(results=search_messages(query))
+    return jsonify(results=search_messages(query, user_id=_current_user_id()))
 
 
 @app.route("/uploads", methods=["GET"])
@@ -843,8 +946,9 @@ def kb_query():
 
 @app.route("/facts", methods=["GET", "PUT", "DELETE"])
 def facts():
+    uid = _current_user_id()
     if request.method == "GET":
-        return jsonify(facts=list_memory_facts())
+        return jsonify(facts=list_memory_facts(user_id=uid))
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -859,16 +963,16 @@ def facts():
         if previous_value is not None and not isinstance(previous_value, str):
             return jsonify(error="previous_value must be a string"), 400
         try:
-            updated = update_memory_fact(category, previous_value, value)
+            updated = update_memory_fact(category, previous_value, value, user_id=uid)
         except ValueError as err:
             return jsonify(error=str(err)), 409
         if not updated:
             return jsonify(error="memory entry not found"), 404
-        return jsonify(facts=list_memory_facts())
+        return jsonify(facts=list_memory_facts(user_id=uid))
 
-    if not delete_memory_fact(category, value):
+    if not delete_memory_fact(category, value, user_id=uid):
         return jsonify(error="memory entry not found"), 404
-    return jsonify(facts=list_memory_facts())
+    return jsonify(facts=list_memory_facts(user_id=uid))
 
 
 @app.route("/web/search", methods=["POST"])
@@ -996,9 +1100,10 @@ def approve_suggestion():
     category, value = data.get("category"), data.get("value")
     if category not in {"preferences", "skills", "hobbies", "goals", "projects"} or not isinstance(value, str):
         return jsonify(error="Invalid memory suggestion"), 400
-    if not memory.add_fact(category, value):
+    uid = _current_user_id()
+    if not memory.add_fact(category, value, user_id=uid):
         return jsonify(error="Memory is already saved or invalid"), 409
-    return jsonify(facts=list_memory_facts()), 201
+    return jsonify(facts=list_memory_facts(user_id=uid)), 201
 
 
 def _summarize_quietly(session_id):
@@ -1011,11 +1116,18 @@ def _summarize_quietly(session_id):
 
 @app.route("/chat", methods=["POST"])
 def chat():
+    uid = _current_user_id()
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify(error="Request body must be a JSON object"), 400
 
-    session_id = data.get("session_id", 1)
+    if "session_id" in data:
+        session_id = data.get("session_id", 1)
+    elif uid != 1:
+        user_sessions = list_sessions(user_id=uid)
+        session_id = user_sessions[-1]["id"] if user_sessions else 1
+    else:
+        session_id = 1
     if isinstance(session_id, bool) or not isinstance(session_id, int) or session_id < 1:
         return jsonify(error="session_id must be a positive integer"), 400
     memory_on = data.get("memory", True)
@@ -1024,7 +1136,7 @@ def chat():
     # Preserve the memory-OFF guarantee for the legacy default session: it
     # should not create the database merely to validate an otherwise empty turn.
     if session_id != 1 or memory_on:
-        if not session_exists(session_id):
+        if not session_exists(session_id, user_id=uid):
             return jsonify(error="session not found"), 404
 
     message = data.get("message", "")
@@ -1083,7 +1195,7 @@ def chat():
     intent = classify(user_msg)
     if intent:
         user_name = (
-            get_user_name()
+            get_user_name(user_id=uid)
             if memory_on and intent == "ask_name"
             else None
         )
@@ -1099,7 +1211,7 @@ def chat():
     name = extract_name(user_msg)
     if name:
         if memory_on:
-            save_user_name(name)
+            save_user_name(name, user_id=uid)
             reply = f"Got it. Your name is {name}."
             save_message("user", user_msg, session_id)
             save_message("assistant", reply, session_id)
@@ -1193,9 +1305,9 @@ def chat():
         messages = build_messages(
             user_msg,
             language,
-            user_name=get_user_name() if memory_on else None,
+            user_name=get_user_name(user_id=uid) if memory_on else None,
             history=get_session_messages(session_id) if memory_on else None,
-            facts=get_facts() if memory_on else None,
+            facts=get_facts(user_id=uid) if memory_on else None,
             summary=(get_session_summary(session_id) or {}).get("content") if memory_on else None,
             budget=remaining_budget,
         )

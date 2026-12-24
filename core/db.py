@@ -150,9 +150,11 @@ def _create_schema(conn):
         CREATE TABLE sessions (
             id INTEGER PRIMARY KEY,
             title TEXT NOT NULL,
+            user_id INTEGER NOT NULL DEFAULT 1,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    conn.execute("CREATE INDEX sessions_user_id_id ON sessions(user_id, id)")
     conn.execute("""
         CREATE TABLE messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -206,7 +208,8 @@ def _create_schema(conn):
     _create_request_stats(conn)
     _create_kb_schema(conn)
     _create_workflows_schema(conn)
-    conn.execute("PRAGMA user_version = 6")
+    _create_users_schema(conn)
+    conn.execute("PRAGMA user_version = 7")
 
 
 
@@ -237,6 +240,41 @@ def _migrate(conn):
     if version < 6:
         _create_workflows_schema(conn)
         conn.execute("PRAGMA user_version = 6")
+    if version < 7:
+        _create_users_schema(conn)
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()}
+        if "user_id" not in cols:
+            conn.execute("ALTER TABLE sessions ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1")
+        conn.execute("CREATE INDEX IF NOT EXISTS sessions_user_id_id ON sessions(user_id, id)")
+        conn.execute("PRAGMA user_version = 7")
+
+
+def _create_users_schema(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'member',
+            active INTEGER NOT NULL DEFAULT 1,
+            created_at REAL NOT NULL DEFAULT 0
+        )
+    """)
+    conn.execute(
+        """
+        INSERT OR IGNORE INTO users (id, username, password_hash, role, active, created_at)
+        VALUES (1, 'owner', '', 'admin', 1, 0)
+        """
+    )
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS user_facts (
+            user_id INTEGER NOT NULL,
+            key TEXT NOT NULL,
+            value TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (user_id, key)
+        )
+    """)
 
 
 def _create_workflows_schema(conn):
