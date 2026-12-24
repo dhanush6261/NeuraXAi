@@ -20,6 +20,6 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements.txt
       - run: python -m pip install ruff bandit
-      - run: python -m ruff check app.py core engines safety tools eval tests
-      - run: python -m bandit -r app.py core engines safety tools eval -q
+      - run: python -m ruff check app.py desktop.py core engines safety tools eval tests
+      - run: python -m bandit -r app.py desktop.py core engines safety tools eval -q
       - run: python -m unittest discover -s tests -v
