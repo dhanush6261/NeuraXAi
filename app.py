@@ -613,6 +613,23 @@ def auth_user_active_route(user_id):
     return jsonify(user=user)
 
 
+@app.route("/auth/users/<int:user_id>/password", methods=["POST"])
+def auth_user_password_route(user_id):
+    if not _is_admin_request():
+        return jsonify(error="Admin permission required"), 403
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("password"), str):
+        return jsonify(error="password must be a string"), 400
+    try:
+        user = users.reset_user_password(user_id, data["password"])
+    except ValueError as err:
+        return jsonify(error=str(err)), 400
+    if user is None:
+        return jsonify(error="User not found"), 404
+    AuditLog().write(tool="auth_reset_password", arguments={"user": user["username"]}, outcome="allowed")
+    return jsonify(user=user)
+
+
 @app.route("/lan/status", methods=["GET"])
 def lan_status_route():
     remote_ip = request.remote_addr or ""

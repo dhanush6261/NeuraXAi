@@ -1407,6 +1407,8 @@ const authPasswordInput = document.getElementById("auth-password-input");
 const authLoginSubmitBtn = document.getElementById("auth-login-submit-btn");
 const authLoginCancelBtn = document.getElementById("auth-login-cancel-btn");
 const authLoginError = document.getElementById("auth-login-error");
+const authForgotBtn = document.getElementById("auth-forgot-btn");
+const authForgotHelp = document.getElementById("auth-forgot-help");
 const adminUsersList = document.getElementById("admin-users-list");
 const adminUsersStatus = document.getElementById("admin-users-status");
 const newUserNameInput = document.getElementById("new-user-name");
@@ -1443,6 +1445,25 @@ async function refreshAdminUsers() {
           await refreshAdminUsers();
         });
         actions.appendChild(toggleBtn);
+        const resetPwBtn = document.createElement("button");
+        resetPwBtn.type = "button";
+        resetPwBtn.textContent = "Reset PW";
+        resetPwBtn.addEventListener("click", async () => {
+          const nextPw = window.prompt(`Enter new password for ${user.username} (4+ chars):`);
+          if (!nextPw) return;
+          const pwRes = await fetch(`/auth/users/${user.id}/password`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password: nextPw }),
+          });
+          const pwData = await pwRes.json().catch(() => ({}));
+          if (adminUsersStatus) {
+            adminUsersStatus.textContent = pwRes.ok
+              ? `Password updated for ${user.username}.`
+              : (pwData.error || "Could not reset password.");
+          }
+        });
+        actions.appendChild(resetPwBtn);
         row.appendChild(actions);
       }
       adminUsersList.appendChild(row);
@@ -1505,6 +1526,12 @@ if (accountLoginOpenBtn && accountLoginModal) {
 if (authLoginCancelBtn && accountLoginModal) {
   authLoginCancelBtn.addEventListener("click", () => {
     accountLoginModal.hidden = true;
+  });
+}
+
+if (authForgotBtn && authForgotHelp) {
+  authForgotBtn.addEventListener("click", () => {
+    authForgotHelp.hidden = !authForgotHelp.hidden;
   });
 }
 

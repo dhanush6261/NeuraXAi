@@ -145,6 +145,32 @@ class TestMultiUserIsolation(unittest.TestCase):
             self.assertIn(endpoint, js)
         self.assertIn("password-toggle-btn", html)
         self.assertIn(".password-toggle-btn", js)
+        self.assertIn('id="auth-forgot-btn"', html)
+        self.assertIn('id="auth-forgot-help"', html)
+        self.assertIn("/password", js)
+
+    def test_admin_can_reset_user_password(self):
+        created = self.admin_client.post(
+            "/auth/register",
+            json={"username": "kiran", "password": "oldpass1"},
+        ).get_json()["user"]
+        # Non-admin cannot reset passwords
+        self.client_a.post("/auth/login", json={"username": "kiran", "password": "oldpass1"})
+        self.assertEqual(
+            self.client_a.post(
+                f"/auth/users/{created['id']}/password",
+                json={"password": "newpass2"},
+            ).status_code,
+            403,
+        )
+        # Admin resets password
+        resp = self.admin_client.post(
+            f"/auth/users/{created['id']}/password",
+            json={"password": "newpass2"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIsNone(users.authenticate_user("kiran", "oldpass1"))
+        self.assertIsNotNone(users.authenticate_user("kiran", "newpass2"))
 
 
 if __name__ == "__main__":

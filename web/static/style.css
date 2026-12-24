@@ -613,6 +613,26 @@ body {
   color: #fff;
 }
 
+.lan-lock-card .link-btn {
+  background: transparent;
+  color: #93c5fd;
+  font-weight: 500;
+  font-size: 12px;
+  padding: 4px 0;
+  text-align: center;
+  text-decoration: underline;
+}
+
+.auth-forgot-help {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #cbd5e1;
+  background: #1c1f26;
+  border: 1px solid #404655;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
 .setup-wizard {
   margin: 0 auto 12px;
   width: min(880px, calc(100% - 36px));

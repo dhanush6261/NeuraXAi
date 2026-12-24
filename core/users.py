@@ -137,3 +137,23 @@ def set_user_active(user_id: int, active: bool) -> dict | None:
             (uid,),
         ).fetchone()
     return None if row is None else _row_to_user(row)
+
+
+def reset_user_password(user_id: int, new_password: str) -> dict | None:
+    """Reset a user's password (admin-only action)."""
+    uid = int(user_id)
+    if uid == 1:
+        raise ValueError("Primary owner account does not use a password.")
+    pw_hash = _hash_password(new_password)
+    with memory._WRITE_LOCK, closing(db.connect(memory.db_path(), memory.MEMORY_FILE)) as conn:
+        cursor = conn.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (pw_hash, uid),
+        )
+        if cursor.rowcount == 0:
+            return None
+        row = conn.execute(
+            "SELECT id, username, role, active, created_at FROM users WHERE id = ?",
+            (uid,),
+        ).fetchone()
+    return None if row is None else _row_to_user(row)
