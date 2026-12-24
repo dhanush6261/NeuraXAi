@@ -508,6 +508,132 @@ if (setupRecheckBtn) {
 
 void checkSetupStatus();
 
+const powerToolsBtn = document.getElementById("power-tools-btn");
+const powerToolsModal = document.getElementById("power-tools-modal");
+const powerToolsClose = document.getElementById("power-tools-close");
+const safetyKillStatus = document.getElementById("safety-kill-status");
+const emergencyStopBtn = document.getElementById("emergency-stop-btn");
+const safetyResumeBtn = document.getElementById("safety-resume-btn");
+const invoiceUploadBtn = document.getElementById("invoice-upload-btn");
+const invoicePicker = document.getElementById("invoice-picker");
+const invoiceResult = document.getElementById("invoice-result");
+const batchAction = document.getElementById("batch-action");
+const batchUploadBtn = document.getElementById("batch-upload-btn");
+const batchPicker = document.getElementById("batch-picker");
+const batchResult = document.getElementById("batch-result");
+const cloudStatusText = document.getElementById("cloud-status-text");
+
+async function refreshPowerTools() {
+  try {
+    const safety = await requestJSON("/safety/status");
+    if (safetyKillStatus) {
+      const ks = safety.kill_switch || {};
+      safetyKillStatus.textContent = ks.active
+        ? `ACTIVE (${ks.reason || "stopped"}) — tools blocked`
+        : "Normal (tools allowed)";
+    }
+  } catch {}
+  try {
+    const hybrid = await requestJSON("/hybrid/status");
+    if (cloudStatusText) {
+      cloudStatusText.textContent = hybrid.cloud_enabled
+        ? `Enabled (${hybrid.cloud_model}, key: ${hybrid.masked_key || "missing"})`
+        : "Disabled (local-only default; set NEURAXAI_CLOUD_ENABLED=true)";
+    }
+  } catch {}
+}
+
+if (powerToolsBtn && powerToolsModal) {
+  powerToolsBtn.addEventListener("click", () => {
+    powerToolsModal.hidden = false;
+    void refreshPowerTools();
+  });
+}
+if (powerToolsClose && powerToolsModal) {
+  powerToolsClose.addEventListener("click", () => { powerToolsModal.hidden = true; });
+}
+if (emergencyStopBtn) {
+  emergencyStopBtn.addEventListener("click", async () => {
+    await fetch("/safety/emergency-stop", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "UI emergency stop" }),
+    });
+    await refreshPowerTools();
+  });
+}
+if (safetyResumeBtn) {
+  safetyResumeBtn.addEventListener("click", async () => {
+    await fetch("/safety/resume", { method: "POST" });
+    await refreshPowerTools();
+  });
+}
+if (invoiceUploadBtn && invoicePicker) {
+  invoiceUploadBtn.addEventListener("click", () => { invoicePicker.click(); });
+  invoicePicker.addEventListener("change", async () => {
+    const file = invoicePicker.files?.[0];
+    invoicePicker.value = "";
+    if (!file) return;
+    if (invoiceResult) invoiceResult.textContent = "Extracting invoice…";
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const up = await fetch("/upload", { method: "POST", body: form });
+      const upData = await up.json();
+      if (!up.ok) throw new Error(upData.error || "Upload failed");
+      const res = await requestJSON("/invoice/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ upload: upData.name }),
+      });
+      if (invoiceResult) {
+        invoiceResult.replaceChildren();
+        const text = document.createTextNode(
+          `Invoice #${res.invoice?.invoice_number || "-"} | Total: ${res.invoice?.total || "-"} `
+        );
+        const link = document.createElement("a");
+        link.href = res.download_url;
+        link.textContent = "Download XLSX";
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        invoiceResult.append(text, link);
+      }
+    } catch (err) {
+      if (invoiceResult) invoiceResult.textContent = err.message || "Invoice extraction failed";
+    }
+  });
+}
+if (batchUploadBtn && batchPicker) {
+  batchUploadBtn.addEventListener("click", () => { batchPicker.click(); });
+  batchPicker.addEventListener("change", async () => {
+    const files = Array.from(batchPicker.files || []).slice(0, 20);
+    batchPicker.value = "";
+    if (!files.length) return;
+    if (batchResult) batchResult.textContent = `Uploading ${files.length} file(s)…`;
+    try {
+      const uploaded = [];
+      for (const file of files) {
+        const form = new FormData();
+        form.append("file", file);
+        const up = await fetch("/upload", { method: "POST", body: form });
+        const upData = await up.json();
+        if (!up.ok) throw new Error(upData.error || `Upload failed for ${file.name}`);
+        uploaded.push(upData.name);
+      }
+      const summary = await requestJSON("/batch/process", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uploads: uploaded, action: batchAction?.value || "extract" }),
+      });
+      if (batchResult) {
+        batchResult.textContent = `Done (${summary.action}): ${summary.succeeded}/${summary.total} succeeded, ${summary.failed} failed.`;
+      }
+    } catch (err) {
+      if (batchResult) batchResult.textContent = err.message || "Batch failed";
+    }
+  });
+}
+
 function removeSuggestionChips() {
   document.querySelectorAll(".memory-suggestion").forEach((chip) => chip.remove());
 }

@@ -21,6 +21,7 @@
     <aside class="session-sidebar" aria-label="Chat sessions" tabindex="0">
       <button id="new-chat-btn" type="button">+ New chat</button>
       <button id="memory-panel-btn" type="button">Memory</button>
+      <button id="power-tools-btn" type="button">⚡ Tools &amp; Safety</button>
       <div class="file-tools-wrap">
         <div class="file-tools-pill">
           <button id="pdf-picker-btn" type="button">Convert PDF tables to Excel</button>
@@ -190,6 +191,46 @@
       <input id="lan-passcode-input" type="password" placeholder="Host passcode" autocomplete="current-password" />
       <button id="lan-login-btn" type="button">Unlock / Request Approval</button>
       <div id="lan-lock-error" class="lan-lock-error" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div id="power-tools-modal" class="lan-lock-modal" hidden role="dialog" aria-modal="true" aria-labelledby="power-tools-title">
+    <div class="lan-lock-card power-tools-card">
+      <div class="setup-wizard-header">
+        <h2 id="power-tools-title">⚡ Tools &amp; Safety</h2>
+        <button id="power-tools-close" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="power-section">
+        <strong>Emergency Stop (Kill-Switch)</strong>
+        <div id="safety-kill-status" class="power-status">Checking…</div>
+        <div class="power-actions">
+          <button id="emergency-stop-btn" class="danger-btn" type="button">🛑 Emergency Stop</button>
+          <button id="safety-resume-btn" type="button">▶ Resume</button>
+        </div>
+      </div>
+      <div class="power-section">
+        <strong>Invoice → Excel Extractor</strong>
+        <button id="invoice-upload-btn" type="button">🧾 Select Invoice (.pdf/.txt)</button>
+        <input id="invoice-picker" type="file" accept=".pdf,.txt,application/pdf,text/plain" hidden />
+        <div id="invoice-result" class="power-status"></div>
+      </div>
+      <div class="power-section">
+        <strong>Batch Document Processor</strong>
+        <div class="power-actions">
+          <select id="batch-action" aria-label="Batch action">
+            <option value="extract">Extract Text</option>
+            <option value="clean">Clean CSV/XLSX</option>
+            <option value="invoice">Invoice → Excel</option>
+          </select>
+          <button id="batch-upload-btn" type="button">📦 Select Files (up to 20)</button>
+        </div>
+        <input id="batch-picker" type="file" multiple hidden />
+        <div id="batch-result" class="power-status"></div>
+      </div>
+      <div class="power-section">
+        <strong>Hybrid Cloud Status</strong>
+        <div id="cloud-status-text" class="power-status">Checking…</div>
+      </div>
     </div>
   </div>
 
