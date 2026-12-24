@@ -62,6 +62,27 @@
         <div id="lan-admin-summary" class="lan-admin-summary"></div>
         <button id="lan-refresh-btn" type="button">Refresh devices</button>
         <div id="lan-device-list" class="lan-device-list"></div>
+        <div id="admin-users-box" class="admin-users-box">
+          <h3>Team Accounts</h3>
+          <div class="admin-user-create">
+            <input id="new-user-name" type="text" placeholder="Username" autocomplete="off" />
+            <input id="new-user-pass" type="password" placeholder="Password (4+ chars)" autocomplete="new-password" />
+            <select id="new-user-role" aria-label="User role">
+              <option value="member">member</option>
+              <option value="admin">admin</option>
+            </select>
+            <button id="create-user-btn" type="button">+ Add user</button>
+          </div>
+          <div id="admin-users-status" class="lan-admin-summary" aria-live="polite"></div>
+          <div id="admin-users-list" class="lan-device-list"></div>
+        </div>
+      </section>
+      <section id="account-panel" class="account-panel" aria-label="User account">
+        <div id="account-badge" class="account-badge">👤 owner (admin)</div>
+        <div class="account-actions">
+          <button id="account-login-open-btn" type="button">Switch / Sign in</button>
+          <button id="account-logout-btn" type="button" hidden>Sign out</button>
+        </div>
       </section>
       <button id="lan-logout-btn" class="lan-logout-btn" type="button" hidden>Log out session</button>
     </aside>
@@ -234,6 +255,18 @@
         <strong>Hybrid Cloud Status</strong>
         <div id="cloud-status-text" class="power-status">Checking…</div>
       </div>
+    </div>
+  </div>
+
+  <div id="account-login-modal" class="lan-lock-modal" hidden role="dialog" aria-modal="true" aria-labelledby="auth-login-title">
+    <div class="lan-lock-card">
+      <h2 id="auth-login-title">Sign in to NeuraXAi</h2>
+      <p>Sign in with your team account for private chats &amp; memory.</p>
+      <input id="auth-username-input" type="text" placeholder="Username" autocomplete="username" />
+      <input id="auth-password-input" type="password" placeholder="Password" autocomplete="current-password" />
+      <button id="auth-login-submit-btn" type="button">Sign in</button>
+      <button id="auth-login-cancel-btn" class="secondary-btn" type="button">Cancel</button>
+      <div id="auth-login-error" class="lan-lock-error" aria-live="polite"></div>
     </div>
   </div>
 
