@@ -46,7 +46,7 @@
       <div class="session-search">
         <label for="session-search-input">Search chats</label>
         <div class="search-input-wrap">
-          <input id="session-search-input" type="search" placeholder="Search messages" />
+          <input id="session-search-input" type="search" placeholder="Search messages" autocomplete="off" />
           <button id="clear-session-search" class="search-clear" type="button" aria-label="Clear search" title="Clear search" hidden>×</button>
         </div>
       </div>
@@ -63,6 +63,7 @@
         <button id="lan-refresh-btn" type="button">Refresh devices</button>
         <div id="lan-device-list" class="lan-device-list"></div>
       </section>
+      <button id="lan-logout-btn" class="lan-logout-btn" type="button" hidden>Log out session</button>
     </aside>
     <section class="chat-container">
       <div id="setup-wizard" class="setup-wizard" hidden role="region" aria-label="First-run setup">

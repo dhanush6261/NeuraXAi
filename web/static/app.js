@@ -357,6 +357,7 @@ const lanAdminPanel = document.getElementById("lan-admin-panel");
 const lanAdminSummary = document.getElementById("lan-admin-summary");
 const lanRefreshBtn = document.getElementById("lan-refresh-btn");
 const lanDeviceList = document.getElementById("lan-device-list");
+const lanLogoutBtn = document.getElementById("lan-logout-btn");
 
 async function refreshLanAdmin() {
   if (!lanAdminPanel || lanAdminPanel.hidden) return;
@@ -414,15 +415,34 @@ if (lanRefreshBtn) {
   lanRefreshBtn.addEventListener("click", () => { void refreshLanAdmin(); });
 }
 
+if (lanLogoutBtn) {
+  lanLogoutBtn.addEventListener("click", async () => {
+    try {
+      await fetch("/lan/logout", { method: "POST" });
+    } catch {}
+    window.location.reload();
+  });
+}
+
 async function checkLanAccess() {
   if (!lanLockModal) return;
   try {
     const res = await fetch("/lan/status");
     if (!res.ok) return;
     const status = await res.json();
+    if (lanLogoutBtn) {
+      lanLogoutBtn.hidden = !(status.lan_mode && !status.is_host && status.authenticated);
+    }
     if (lanAdminPanel) {
       lanAdminPanel.hidden = !(status.lan_mode && status.is_host);
-      if (!lanAdminPanel.hidden) void refreshLanAdmin();
+      if (!lanAdminPanel.hidden) {
+        void refreshLanAdmin();
+        if (!window._lanAdminTimer) {
+          window._lanAdminTimer = setInterval(() => {
+            if (lanAdminPanel && !lanAdminPanel.hidden) void refreshLanAdmin();
+          }, 5000);
+        }
+      }
     }
     if (!status.lan_mode || (status.authenticated && status.approved)) {
       lanLockModal.hidden = true;
