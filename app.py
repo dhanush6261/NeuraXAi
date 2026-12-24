@@ -7,6 +7,7 @@ import secrets
 import socket
 import sys
 import time
+from urllib.parse import urlparse
 import uuid
 
 from flask import Flask, Request, Response, g, jsonify, render_template, request, send_file, session
@@ -130,6 +131,10 @@ def _assign_request_id():
         g.request_id = uuid.uuid4().hex[:12]
     g.request_started = time.perf_counter()
     if config.LAN_MODE:
+        if request.method in ("POST", "PUT", "DELETE"):
+            origin = request.headers.get("Origin")
+            if origin and urlparse(origin).netloc != request.host:
+                return jsonify(error="Cross-origin request blocked"), 403
         remote_ip = request.remote_addr or ""
         if not lan_auth.is_loopback_ip(remote_ip):
             if request.path.startswith("/static/") or request.path in lan_auth.PUBLIC_LAN_PATHS:
@@ -144,6 +149,14 @@ def _assign_request_id():
 
 @app.after_request
 def _attach_request_id(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; connect-src 'self'",
+    )
     req_id = getattr(g, "request_id", None)
     if req_id:
         response.headers["X-Request-ID"] = req_id
@@ -519,7 +532,7 @@ def lan_logout_route():
 def lan_devices_route():
     if not lan_auth.is_loopback_ip(request.remote_addr):
         return jsonify(error="Host PC permission required"), 403
-    return jsonify(devices=lan_auth.list_devices())
+    return jsonify(summary=lan_auth.device_summary(), devices=lan_auth.list_devices())
 
 
 @app.route("/lan/devices/<device_id>/approve", methods=["POST"])
@@ -533,6 +546,17 @@ def lan_approve_device_route(device_id):
     return jsonify(device=device)
 
 
+@app.route("/lan/devices/<device_id>/suspend", methods=["POST"])
+def lan_suspend_device_route(device_id):
+    if not lan_auth.is_loopback_ip(request.remote_addr):
+        return jsonify(error="Host PC permission required"), 403
+    device = lan_auth.set_device_status(device_id, "suspended")
+    if device is None:
+        return jsonify(error="device not found"), 404
+    AuditLog().write(tool="lan_device_suspend", arguments={"device": device_id}, outcome="suspended")
+    return jsonify(device=device)
+
+
 @app.route("/lan/devices/<device_id>/revoke", methods=["POST"])
 def lan_revoke_device_route(device_id):
     if not lan_auth.is_loopback_ip(request.remote_addr):
@@ -542,6 +566,16 @@ def lan_revoke_device_route(device_id):
         return jsonify(error="device not found"), 404
     AuditLog().write(tool="lan_device_revoke", arguments={"device": device_id}, outcome="revoked")
     return jsonify(device=device)
+
+
+@app.route("/lan/devices/<device_id>", methods=["DELETE"])
+def lan_delete_device_route(device_id):
+    if not lan_auth.is_loopback_ip(request.remote_addr):
+        return jsonify(error="Host PC permission required"), 403
+    if not lan_auth.delete_device(device_id):
+        return jsonify(error="device not found"), 404
+    AuditLog().write(tool="lan_device_delete", arguments={"device": device_id}, outcome="deleted")
+    return "", 204
 
 
 @app.route("/sessions", methods=["GET", "POST"])

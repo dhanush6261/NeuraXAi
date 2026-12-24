@@ -14,8 +14,9 @@ from safety.secrets import get_secret
 
 _LOCK = threading.Lock()
 _MAX_ATTEMPTS = 5
-_LOCKOUT_SECONDS = 60.0
+_BASE_LOCKOUT_SECONDS = 60.0
 _ATTEMPTS: dict[str, list[float]] = {}
+_TOTAL_FAILURES: dict[str, int] = {}
 
 PUBLIC_LAN_PATHS = frozenset({"/", "/health", "/lan/status", "/lan/login", "/lan/logout"})
 HOST_ONLY_PREFIXES = ("/lan/devices", "/safety/resume", "/mcp/")
@@ -48,15 +49,25 @@ def verify_passcode(candidate: str) -> bool:
     return hmac.compare_digest(candidate.encode("utf-8"), expected.encode("utf-8"))
 
 
+def _lockout_duration(ip_text: str) -> float:
+    total = _TOTAL_FAILURES.get(ip_text, 0)
+    if total >= 12:
+        return 900.0
+    if total >= 8:
+        return 300.0
+    return _BASE_LOCKOUT_SECONDS
+
+
 def check_rate_limit(ip_text: str, *, now: float | None = None) -> tuple[bool, int]:
-    """Return (allowed, retry_after_seconds) for login attempts from ip_text."""
+    """Return (allowed, retry_after_seconds) with exponential brute-force backoff."""
     ts = time.monotonic() if now is None else now
-    cutoff = ts - _LOCKOUT_SECONDS
     with _LOCK:
+        window = _lockout_duration(ip_text)
+        cutoff = ts - window
         recent = [t for t in _ATTEMPTS.get(ip_text, []) if t > cutoff]
         _ATTEMPTS[ip_text] = recent
         if len(recent) >= _MAX_ATTEMPTS:
-            retry_after = max(1, int(_LOCKOUT_SECONDS - (ts - recent[0])))
+            retry_after = max(1, int(window - (ts - recent[0])))
             return False, retry_after
         return True, 0
 
@@ -65,11 +76,13 @@ def record_failed_attempt(ip_text: str, *, now: float | None = None) -> None:
     ts = time.monotonic() if now is None else now
     with _LOCK:
         _ATTEMPTS.setdefault(ip_text, []).append(ts)
+        _TOTAL_FAILURES[ip_text] = _TOTAL_FAILURES.get(ip_text, 0) + 1
 
 
 def clear_failed_attempts(ip_text: str) -> None:
     with _LOCK:
         _ATTEMPTS.pop(ip_text, None)
+        _TOTAL_FAILURES.pop(ip_text, None)
 
 
 def _devices_path(path=None) -> Path:
@@ -120,7 +133,7 @@ def register_or_get_device(device_id: str | None, *, label: str = "", ip: str = 
 
 
 def set_device_status(device_id: str, status: str, *, path=None) -> dict | None:
-    if status not in ("approved", "revoked", "pending"):
+    if status not in ("approved", "revoked", "suspended", "pending"):
         raise ValueError("invalid device status")
     with _LOCK:
         devices = _load_devices(path)
@@ -131,6 +144,26 @@ def set_device_status(device_id: str, status: str, *, path=None) -> dict | None:
         entry["updated_at"] = time.time()
         _save_devices(devices, path)
         return entry
+
+
+def delete_device(device_id: str, *, path=None) -> bool:
+    with _LOCK:
+        devices = _load_devices(path)
+        if device_id not in devices:
+            return False
+        del devices[device_id]
+        _save_devices(devices, path)
+        return True
+
+
+def device_summary(*, path=None) -> dict:
+    devices = list_devices(path=path)
+    return {
+        "total": len(devices),
+        "approved": sum(1 for d in devices if d.get("status") == "approved"),
+        "pending": sum(1 for d in devices if d.get("status") == "pending"),
+        "suspended": sum(1 for d in devices if d.get("status") in ("suspended", "revoked")),
+    }
 
 
 def is_device_approved(device_id: str | None, *, path=None) -> bool:

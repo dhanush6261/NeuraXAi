@@ -16,10 +16,12 @@ class LanAuthTests(unittest.TestCase):
         self._data_patch = patch.object(config, "DATA_DIR", self.tmp.name)
         self._data_patch.start()
         lan_auth._ATTEMPTS.clear()
+        lan_auth._TOTAL_FAILURES.clear()
         self.client = neurax_app.app.test_client()
 
     def tearDown(self):
         lan_auth._ATTEMPTS.clear()
+        lan_auth._TOTAL_FAILURES.clear()
         self._data_patch.stop()
         self.tmp.cleanup()
 
@@ -78,10 +80,32 @@ class LanAuthTests(unittest.TestCase):
             still_host_only = self.client.get("/lan/devices", environ_base=remote_env)
             self.assertEqual(still_host_only.status_code, 403)
 
-            # Host PC revokes the device -> immediately blocked again.
-            self.client.post(f"/lan/devices/{dev_id}/revoke", environ_base=host_env)
-            revoked_facts = self.client.get("/facts", environ_base=remote_env)
-            self.assertEqual(revoked_facts.status_code, 403)
+            # Host PC revokes or suspends the device -> immediately blocked again.
+            self.client.post(f"/lan/devices/{dev_id}/suspend", environ_base=host_env)
+            suspended_facts = self.client.get("/facts", environ_base=remote_env)
+            self.assertEqual(suspended_facts.status_code, 403)
+
+            listing = self.client.get("/lan/devices", environ_base=host_env).get_json()
+            self.assertEqual(listing["summary"]["total"], 1)
+            self.assertEqual(listing["summary"]["suspended"], 1)
+
+            deleted = self.client.delete(f"/lan/devices/{dev_id}", environ_base=host_env)
+            self.assertEqual(deleted.status_code, 204)
+
+    def test_security_headers_and_csrf_origin_check(self):
+        with patch.object(config, "LAN_MODE", True):
+            resp = self.client.get("/health")
+            self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
+            self.assertEqual(resp.headers.get("X-Frame-Options"), "DENY")
+            self.assertIn("default-src 'self'", resp.headers.get("Content-Security-Policy", ""))
+
+            csrf = self.client.post(
+                "/lan/login",
+                json={"passcode": "x"},
+                headers={"Origin": "https://evil.example.com"},
+                environ_base={"REMOTE_ADDR": "192.168.1.44"},
+            )
+            self.assertEqual(csrf.status_code, 403)
 
     def test_bruteforce_rate_limit_locks_after_five_failures(self):
         remote_env = {"REMOTE_ADDR": "192.168.1.77"}

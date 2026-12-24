@@ -353,6 +353,66 @@ const lanPasscodeInput = document.getElementById("lan-passcode-input");
 const lanLoginBtn = document.getElementById("lan-login-btn");
 const lanLockError = document.getElementById("lan-lock-error");
 const lanDeviceKey = "neuraxai.lan_device_id";
+const lanAdminPanel = document.getElementById("lan-admin-panel");
+const lanAdminSummary = document.getElementById("lan-admin-summary");
+const lanRefreshBtn = document.getElementById("lan-refresh-btn");
+const lanDeviceList = document.getElementById("lan-device-list");
+
+async function refreshLanAdmin() {
+  if (!lanAdminPanel || lanAdminPanel.hidden) return;
+  try {
+    const data = await requestJSON("/lan/devices");
+    const s = data.summary || {};
+    if (lanAdminSummary) {
+      lanAdminSummary.textContent =
+        `Total: ${s.total || 0} | Approved: ${s.approved || 0} | Pending: ${s.pending || 0} | Suspended: ${s.suspended || 0}`;
+    }
+    if (!lanDeviceList) return;
+    lanDeviceList.replaceChildren();
+    (data.devices || []).forEach((dev) => {
+      const row = document.createElement("div");
+      row.className = "lan-device-row";
+      const info = document.createElement("div");
+      info.textContent = `${dev.label} (${dev.ip}) — ${dev.status}`;
+      const actions = document.createElement("div");
+      actions.className = "lan-device-actions";
+      if (dev.status !== "approved") {
+        const approveBtn = document.createElement("button");
+        approveBtn.type = "button";
+        approveBtn.textContent = "Approve";
+        approveBtn.addEventListener("click", async () => {
+          await fetch(`/lan/devices/${encodeURIComponent(dev.id)}/approve`, { method: "POST" });
+          await refreshLanAdmin();
+        });
+        actions.append(approveBtn);
+      }
+      if (dev.status === "approved" || dev.status === "pending") {
+        const suspendBtn = document.createElement("button");
+        suspendBtn.type = "button";
+        suspendBtn.textContent = "Suspend";
+        suspendBtn.addEventListener("click", async () => {
+          await fetch(`/lan/devices/${encodeURIComponent(dev.id)}/suspend`, { method: "POST" });
+          await refreshLanAdmin();
+        });
+        actions.append(suspendBtn);
+      }
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.textContent = "Remove";
+      delBtn.addEventListener("click", async () => {
+        await fetch(`/lan/devices/${encodeURIComponent(dev.id)}`, { method: "DELETE" });
+        await refreshLanAdmin();
+      });
+      actions.append(delBtn);
+      row.append(info, actions);
+      lanDeviceList.append(row);
+    });
+  } catch {}
+}
+
+if (lanRefreshBtn) {
+  lanRefreshBtn.addEventListener("click", () => { void refreshLanAdmin(); });
+}
 
 async function checkLanAccess() {
   if (!lanLockModal) return;
@@ -360,6 +420,10 @@ async function checkLanAccess() {
     const res = await fetch("/lan/status");
     if (!res.ok) return;
     const status = await res.json();
+    if (lanAdminPanel) {
+      lanAdminPanel.hidden = !(status.lan_mode && status.is_host);
+      if (!lanAdminPanel.hidden) void refreshLanAdmin();
+    }
     if (!status.lan_mode || (status.authenticated && status.approved)) {
       lanLockModal.hidden = true;
       return;
