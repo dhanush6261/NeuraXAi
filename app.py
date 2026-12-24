@@ -955,8 +955,9 @@ def clean():
 
 @app.route("/kb/documents", methods=["GET", "POST"])
 def kb_documents():
+    uid = _current_user_id()
     if request.method == "GET":
-        return jsonify(documents=list_kb_documents())
+        return jsonify(documents=list_kb_documents(user_id=uid))
     data = request.get_json(silent=True)
     filename = data.get("upload") if isinstance(data, dict) else None
     if not isinstance(filename, str) or not filename.strip():
@@ -969,7 +970,7 @@ def kb_documents():
         return jsonify(error="uploaded file not found"), 404
     try:
         text = extract_full_upload(source.name)
-        result = index_kb_document(source.name, text)
+        result = index_kb_document(source.name, text, user_id=uid)
     except ValueError as error:
         AuditLog().write(tool="kb_index", arguments={"upload": filename}, outcome="error")
         return jsonify(error=str(error)), 400
@@ -979,7 +980,7 @@ def kb_documents():
 
 @app.route("/kb/documents/<int:document_id>", methods=["DELETE"])
 def kb_document_delete(document_id):
-    if not delete_kb_document(document_id):
+    if not delete_kb_document(document_id, user_id=_current_user_id()):
         return jsonify(error="document not found"), 404
     return "", 204
 
@@ -995,7 +996,7 @@ def kb_query():
     limit = data.get("limit", 5)
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
         return jsonify(error="limit must be an integer between 1 and 20"), 400
-    return jsonify(results=search_kb(query, limit=limit))
+    return jsonify(results=search_kb(query, limit=limit, user_id=_current_user_id()))
 
 
 @app.route("/facts", methods=["GET", "PUT", "DELETE"])
@@ -1325,7 +1326,7 @@ def chat():
         kb_message = None
         if use_kb:
             kb_budget = min(config.MAX_UPLOAD_TEXT_TOKENS, max(1, remaining_budget // 2 - 32))
-            kb_context = format_kb_context(search_kb(user_msg, limit=4), max_tokens=kb_budget)
+            kb_context = format_kb_context(search_kb(user_msg, limit=4, user_id=uid), max_tokens=kb_budget)
             if kb_context:
                 kb_message = {
                     "role": "system",

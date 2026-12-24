@@ -209,7 +209,7 @@ def _create_schema(conn):
     _create_kb_schema(conn)
     _create_workflows_schema(conn)
     _create_users_schema(conn)
-    conn.execute("PRAGMA user_version = 7")
+    conn.execute("PRAGMA user_version = 8")
 
 
 
@@ -247,6 +247,13 @@ def _migrate(conn):
             conn.execute("ALTER TABLE sessions ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1")
         conn.execute("CREATE INDEX IF NOT EXISTS sessions_user_id_id ON sessions(user_id, id)")
         conn.execute("PRAGMA user_version = 7")
+        version = 7
+    if version < 8:
+        kb_cols = {row[1] for row in conn.execute("PRAGMA table_info(kb_documents)").fetchall()}
+        if "user_id" not in kb_cols:
+            conn.execute("ALTER TABLE kb_documents ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1")
+        conn.execute("CREATE INDEX IF NOT EXISTS kb_documents_user_id ON kb_documents(user_id, id)")
+        conn.execute("PRAGMA user_version = 8")
 
 
 def _create_users_schema(conn):
@@ -313,12 +320,14 @@ def _create_kb_schema(conn):
     conn.execute("""
         CREATE TABLE IF NOT EXISTS kb_documents (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL DEFAULT 1,
             filename TEXT NOT NULL,
             source_hash TEXT NOT NULL,
             chunk_count INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    conn.execute("CREATE INDEX IF NOT EXISTS kb_documents_user_id ON kb_documents(user_id, id)")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS kb_chunks (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

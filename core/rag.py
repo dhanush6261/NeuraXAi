@@ -101,7 +101,7 @@ def cosine_similarity(vec_a, vec_b):
     return dot / (norm_a * norm_b)
 
 
-def index_document(filename, text, *, max_tokens=220, overlap_tokens=30, embedder=None):
+def index_document(filename, text, *, max_tokens=220, overlap_tokens=30, embedder=None, user_id=1):
     """Chunk, optionally embed, and store a document in the local SQLite Knowledge Base."""
     if not isinstance(filename, str) or not filename.strip():
         raise ValueError("filename must not be empty")
@@ -115,8 +115,8 @@ def index_document(filename, text, *, max_tokens=220, overlap_tokens=30, embedde
         conn.execute("BEGIN IMMEDIATE")
         try:
             cursor = conn.execute(
-                "INSERT INTO kb_documents (filename, source_hash, chunk_count) VALUES (?, ?, ?)",
-                (filename.strip(), source_hash, len(chunks)),
+                "INSERT INTO kb_documents (user_id, filename, source_hash, chunk_count) VALUES (?, ?, ?, ?)",
+                (user_id, filename.strip(), source_hash, len(chunks)),
             )
             doc_id = cursor.lastrowid
             conn.executemany(
@@ -147,11 +147,12 @@ def index_document(filename, text, *, max_tokens=220, overlap_tokens=30, embedde
     }
 
 
-def list_documents():
+def list_documents(user_id=1):
     """Return indexed Knowledge Base documents ordered newest first."""
     with closing(db.connect(memory.db_path(), memory.MEMORY_FILE)) as conn:
         rows = conn.execute(
-            "SELECT id, filename, source_hash, chunk_count, created_at FROM kb_documents ORDER BY id DESC"
+            "SELECT id, filename, source_hash, chunk_count, created_at FROM kb_documents WHERE user_id = ? ORDER BY id DESC",
+            (user_id,),
         ).fetchall()
     return [
         {
@@ -165,13 +166,25 @@ def list_documents():
     ]
 
 
-def get_document_chunks(document_id):
+def get_document_chunks(document_id, user_id=None):
     """Return ordered chunks for one Knowledge Base document."""
     with closing(db.connect(memory.db_path(), memory.MEMORY_FILE)) as conn:
-        rows = conn.execute(
-            "SELECT id, chunk_index, content, token_estimate FROM kb_chunks WHERE document_id = ? ORDER BY chunk_index",
-            (document_id,),
-        ).fetchall()
+        if user_id is None:
+            rows = conn.execute(
+                "SELECT id, chunk_index, content, token_estimate FROM kb_chunks WHERE document_id = ? ORDER BY chunk_index",
+                (document_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT kb_chunks.id, kb_chunks.chunk_index, kb_chunks.content, kb_chunks.token_estimate
+                FROM kb_chunks
+                JOIN kb_documents ON kb_documents.id = kb_chunks.document_id
+                WHERE kb_chunks.document_id = ? AND kb_documents.user_id = ?
+                ORDER BY kb_chunks.chunk_index
+                """,
+                (document_id, user_id),
+            ).fetchall()
     return [
         {
             "id": chunk_id,
@@ -183,10 +196,16 @@ def get_document_chunks(document_id):
     ]
 
 
-def delete_document(document_id):
+def delete_document(document_id, user_id=None):
     """Delete a Knowledge Base document, purge FTS segments, and checkpoint WAL."""
     with memory._WRITE_LOCK, closing(db.connect(memory.db_path(), memory.MEMORY_FILE)) as conn:
-        cursor = conn.execute("DELETE FROM kb_documents WHERE id = ?", (document_id,))
+        if user_id is None:
+            cursor = conn.execute("DELETE FROM kb_documents WHERE id = ?", (document_id,))
+        else:
+            cursor = conn.execute(
+                "DELETE FROM kb_documents WHERE id = ? AND user_id = ?",
+                (document_id, user_id),
+            )
         if cursor.rowcount == 1:
             db.purge_search_index(conn)
             db.checkpoint_wal(conn)
@@ -209,15 +228,14 @@ def _fts_or_query(query):
     return " OR ".join(terms[:12])
 
 
-def search_chunks_fts(query, *, limit=5):
+def search_chunks_fts(query, *, limit=5, user_id=None):
     """Search Knowledge Base chunks safely using FTS5 plain-word matching."""
     fts_query = _fts_or_query(query)
     if not fts_query or limit < 1:
         return []
     with closing(db.connect(memory.db_path(), memory.MEMORY_FILE)) as conn:
         try:
-            rows = conn.execute(
-                """
+            sql = """
                 SELECT
                     kb_chunks.id,
                     kb_chunks.document_id,
@@ -229,11 +247,14 @@ def search_chunks_fts(query, *, limit=5):
                 JOIN kb_chunks ON kb_chunks.id = kb_chunks_fts.rowid
                 JOIN kb_documents ON kb_documents.id = kb_chunks.document_id
                 WHERE kb_chunks_fts MATCH ?
-                ORDER BY rank
-                LIMIT ?
-                """,
-                (fts_query, limit),
-            ).fetchall()
+            """
+            params = [fts_query]
+            if user_id is not None:
+                sql += " AND kb_documents.user_id = ?"
+                params.append(user_id)
+            sql += " ORDER BY rank LIMIT ?"
+            params.append(limit)
+            rows = conn.execute(sql, tuple(params)).fetchall()
         except sqlite3.OperationalError:
             return []
     return [
@@ -249,11 +270,11 @@ def search_chunks_fts(query, *, limit=5):
     ]
 
 
-def search_kb(query, *, limit=5, embedder=None):
+def search_kb(query, *, limit=5, embedder=None, user_id=None):
     """Retrieve relevant Knowledge Base chunks using hybrid vector + FTS5 scoring."""
     if not isinstance(query, str) or not query.strip() or limit < 1:
         return []
-    fts_hits = search_chunks_fts(query, limit=max(limit * 3, 10))
+    fts_hits = search_chunks_fts(query, limit=max(limit * 3, 10), user_id=user_id)
     candidates = {}
     for rank_idx, item in enumerate(fts_hits):
         fts_score = 1.0 / (rank_idx + 1)
@@ -267,8 +288,7 @@ def search_kb(query, *, limit=5, embedder=None):
     if query_vecs:
         q_vec = query_vecs[0]
         with closing(db.connect(memory.db_path(), memory.MEMORY_FILE)) as conn:
-            rows = conn.execute(
-                """
+            sql = """
                 SELECT
                     kb_chunks.id,
                     kb_chunks.document_id,
@@ -280,8 +300,12 @@ def search_kb(query, *, limit=5, embedder=None):
                 FROM kb_chunks
                 JOIN kb_documents ON kb_documents.id = kb_chunks.document_id
                 WHERE kb_chunks.embedding IS NOT NULL
-                """
-            ).fetchall()
+            """
+            params = []
+            if user_id is not None:
+                sql += " AND kb_documents.user_id = ?"
+                params.append(user_id)
+            rows = conn.execute(sql, tuple(params)).fetchall()
         for chunk_id, doc_id, filename, chunk_index, content, token_estimate, raw_emb in rows:
             try:
                 vec = json.loads(raw_emb)

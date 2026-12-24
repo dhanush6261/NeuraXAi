@@ -1667,7 +1667,28 @@ document.querySelectorAll(".password-toggle-btn").forEach((btn) => {
   });
 });
 
+const queueStatusPill = document.getElementById("queue-status-pill");
+
+async function refreshQueueStatus() {
+  if (!queueStatusPill) return;
+  try {
+    const res = await fetch("/queue/status");
+    if (!res.ok) return;
+    const st = await res.json();
+    const active = st.active || 0;
+    const waiting = st.waiting || 0;
+    if (active > 0 || waiting > 0) {
+      queueStatusPill.textContent = `⏳ AI Queue: ${active}/${st.max_concurrent} active · ${waiting} waiting`;
+      queueStatusPill.hidden = false;
+    } else {
+      queueStatusPill.hidden = true;
+    }
+  } catch {}
+}
+
 void refreshAuthState();
+void refreshQueueStatus();
+setInterval(() => { void refreshQueueStatus(); }, 4000);
 
 sendBtn.addEventListener("click", () => {
   if (isGenerating) {
