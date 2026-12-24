@@ -3,9 +3,9 @@
 **Maintainer:** M. Dhanush  
 **Repository:** <https://github.com/dhanush6261/NeuraXAi>  
 **Default Branch:** `main`  
-**Verified Tags:** `v0.3.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`, `v0.10.0`  
-**Current Development:** Stages 11–20 implemented on `main` (`v1.0.0` Release Candidate ready; `v1.0.0` tag awaits maintainer approval)  
-**Target Milestone:** `v1.0.0`
+**Verified Tags:** `v0.3.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`, `v0.10.0`, `v1.0.0`, `v1.1.0`, `v1.2.0`  
+**Current Development:** `v1.2.0+` on `main` (Mobile-responsive UI drawer, Power Tools modal, Office LAN security, Setup Wizard, Windows `.exe` packaging)  
+**Target Milestone:** `v1.3.0`
 
 ---
 
@@ -26,6 +26,8 @@ Key implemented capabilities through Stage 8:
 - **Local RAG & Knowledge Base (Stage 9):** Token-budgeted chunking, SQLite schema `v5` (`kb_documents`, `kb_chunks`, `kb_chunks_fts`), Ollama embeddings (`nomic-embed-text`) with hybrid cosine + FTS5 retrieval (graceful FTS5 fallback when embeddings are offline), cited `[Source: filename, chunk #]` `/chat` context, and `Use KB` / `Index to KB` UI controls.
 - **Real-time Internet Intelligence (Stage 10, Opt-In):** SSRF-safe network guard (`safety/net.py`), bounded `web_fetch` and `web_search` tools, `POST /web/search`, `use_web` cited `[WEB:#]` chat context, and `Web Search` UI toggle (disabled by default via `NEURAXAI_WEB_ENABLED=false` to preserve local-first privacy).
 - **Production Serving:** Waitress WSGI server (`waitress`), `NEURAXAI_PORT` validation, pre-flight port-conflict guard, and privacy-safe `X-Request-ID` request logging.
+- **Voice, Safety Hardening, Workflows, MCP, OCR & Hybrid Cloud (Stages 11–17):** Push-to-talk English/Telugu voice & TTS, kill-switch/dry-run/undo/secrets, allowlisted Windows automation, SQLite schema `v6` workflows, stdio MCP adapter, Tesseract OCR/invoice-to-XLSX/batch processing, and explicit-consent `CloudEngine`.
+- **Desktop, Mobile UI & Office LAN Mode (`v1.0.0`–`v1.2.0+`):** `desktop.py` single-instance shell, `scripts/build_exe.ps1` PyInstaller `.exe` builder, ChatGPT-style `+` composer & SVG mic, mobile slide-over sidebar drawer, `⚡ Tools & Safety` modal, First-Run Setup Wizard (`/setup/status`), and Office LAN Mode (`NEURAXAI_LAN_MODE=true`) with passcode auth, brute-force backoff, Host Admin device approval/suspend/remove, and OWASP headers.
 
 ---
 
@@ -42,11 +44,9 @@ Key implemented capabilities through Stage 8:
 | **Stage 8 (`v0.8.0`)** | Tagged & Released (`v0.8.0`) | File processing, archive limits, CI gates, SQLite WAL & backup/restore |
 | **Stage 9 (`v0.9.0`)** | Tagged & Released (`v0.9.0`) | RAG & Knowledge Base (Tasks 37–40) |
 | **Stage 10 (`v0.10.0`)** | Tagged & Released (`v0.10.0`) | Real-time Internet Intelligence (Tasks 41–43) + Waitress WSGI |
-| **Stages 11–19** | Implemented & Tested | Voice (11), Safety Hardening (12), Windows Automation (13), Workflows (14), MCP (15), OCR/Invoice/Batch (16), Hybrid Cloud (17), Desktop Shell (18), Perf/Benchmarks (19) |
-| **Stage 20 (`v1.0.0`)** | **Release Candidate Ready** | Production backup/restore drill, security/privacy checks, `RELEASE_NOTES_v1.0.0.md`; `v1.0.0` tag pending maintainer approval |
-
-> [!NOTE]
-> `v1.0.0` is **not** tagged yet — it will be tagged only after final PR merge and explicit maintainer authorization. Live Ollama/OCR/cloud integrations are verified with mocked unit tests and opt-in runtime flags.
+| **Stages 11–20 (`v1.0.0`)** | Tagged & Released (`v1.0.0`) | Voice, Safety Hardening, Windows Automation, Workflows, MCP, OCR/Invoice/Batch, Hybrid Cloud, Desktop, Perf Benchmarks, Backup/Restore Drill |
+| **Office LAN & Setup (`v1.1.0`)** | Tagged & Released (`v1.1.0`) | ChatGPT-style `+` composer & SVG mic, Office LAN Auth + Host Admin, OWASP/CSRF headers, First-Run Setup Wizard |
+| **Power UI & `.exe` (`v1.2.0+`)** | Tagged (`v1.2.0`) + `main` | `⚡ Tools & Safety` modal, `scripts/build_exe.ps1` Windows `.exe` builder, Mobile-responsive slide-over sidebar drawer |
 
 ---
 
