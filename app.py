@@ -13,7 +13,7 @@ import uuid
 from flask import Flask, Request, Response, g, jsonify, render_template, request, send_file, session
 import requests
 
-from core import config, db, memory, users
+from core import config, db, memory, queue as llm_queue, users
 from core.files import (
     delete_output,
     delete_upload,
@@ -311,6 +311,11 @@ def health():
 def stats():
     """Return privacy-safe per-model request latency medians."""
     return jsonify(models=model_stats())
+
+
+@app.route("/queue/status", methods=["GET"])
+def queue_status_route():
+    return jsonify(llm_queue.queue_status())
 
 
 @app.route("/audit")
@@ -1396,6 +1401,19 @@ def chat():
 
     # A fallback is allowed only while obtaining the first token. Once a reply
     # begins, an error stays in that reply so responses never mix two models.
+    limiter = llm_queue.get_limiter()
+    try:
+        limiter.acquire()
+    except (llm_queue.QueueFullError, llm_queue.QueueTimeoutError) as err:
+        return jsonify(error=str(err), queue=limiter.status()), 429
+
+    released = {"done": False}
+
+    def release_slot():
+        if not released["done"]:
+            released["done"] = True
+            limiter.release()
+
     try:
         first, chunks, fallback_used = first_token_with_fallback(
             stream_for(primary_model, selected_model),
@@ -1403,8 +1421,12 @@ def chat():
             config.FALLBACK_MODEL,
         )
     except OllamaError as err:
+        release_slot()
         record_request(primary_model, None, (time.perf_counter() - request_started) * 1000, None, False)
         return jsonify(error=str(err)), 503
+    except Exception:
+        release_slot()
+        raise
 
     first_token_ms = (time.perf_counter() - request_started) * 1000
     used_model = fallback_used or primary_model
@@ -1422,6 +1444,7 @@ def chat():
                 outcome,
             )
         finally:
+            release_slot()
             record_request(
                 used_model,
                 first_token_ms,
@@ -1439,6 +1462,7 @@ def chat():
     if memory_on:
         # Summarize after the reply has been delivered, so the user never waits for it.
         response.call_on_close(lambda: _summarize_quietly(session_id))
+    response.call_on_close(release_slot)
     return response
 
 
@@ -1482,7 +1506,7 @@ def serve():
 
     print(f"NeuraXAi serving on http://{host}:{port}")
     _LOG.info("Serving NeuraXAi via Waitress on http://%s:%d", host, port)
-    waitress_serve(app, host=host, port=port, threads=8)
+    waitress_serve(app, host=host, port=port, threads=config.WAITRESS_THREADS)
 
 
 if __name__ == "__main__":
