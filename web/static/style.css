@@ -160,10 +160,12 @@ body {
 }
 
 .chat-box {
-  max-width: 900px;
+  width: 100%;
+  box-sizing: border-box;
   margin: 0 auto;
-  padding: 0 20px;
-  height: 100%;
+  padding: 0 max(20px, calc((100% - 900px) / 2));
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -539,7 +541,7 @@ body {
   border-top: 1px solid #353945;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .admin-users-box h3 {
@@ -559,7 +561,7 @@ body {
 .admin-user-create button {
   width: 100%;
   box-sizing: border-box;
-  padding: 6px 8px;
+  padding: 7px 9px;
   font-size: 12px;
   border-radius: 6px;
   border: 1px solid #404655;
@@ -572,6 +574,22 @@ body {
   border-color: #10a37f;
   font-weight: 600;
   cursor: pointer;
+}
+
+#admin-users-list .lan-device-row {
+  padding: 7px 8px;
+  gap: 6px;
+}
+
+#admin-users-list .lan-device-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#admin-users-list .lan-device-actions button {
+  flex: 1;
+  min-width: 68px;
 }
 
 .lan-lock-card .secondary-btn {
